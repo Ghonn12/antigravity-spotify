@@ -2749,7 +2749,14 @@
     }
     if (rightBound > cursor) gaps.push([cursor, rightBound]);
 
-    const mid = isSplit ? (sbRight + rightBound) / 2 : (vw / 2);
+    let mid = isSplit ? (sbRight + rightBound) / 2 : (vw / 2);
+    if (!isSplit && document.body && document.body.getAttribute('data-has-browser-hole') === 'true') {
+      const holeEl = document.querySelector('[data-browser-hole]:not([data-browser-hole="false"])');
+      if (holeEl) {
+        const hr = holeEl.getBoundingClientRect();
+        if (hr.width > 320 && hr.height > 120) mid = (hr.left + Math.min(rightBound, hr.right)) / 2;
+      }
+    }
     const centerOk = gaps.some((g) => g[0] <= (mid - needW / 2) && g[1] >= (mid + needW / 2));
     let targetX = mid;
     let fit = 'normal';
