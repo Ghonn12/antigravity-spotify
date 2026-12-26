@@ -74,6 +74,57 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
   }
 
   function openCustomThemeModal() {
+    let uiStyle = document.getElementById('agy-studio-ui-style');
+    if (!uiStyle) {
+      uiStyle = document.createElement('style');
+      uiStyle.id = 'agy-studio-ui-style';
+      uiStyle.textContent = `
+        @keyframes agyStudioBackdropIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes agyStudioDialogIn {
+          from { opacity: 0; transform: translateY(8px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        #agy-custom-theme-modal-backdrop {
+          animation: agyStudioBackdropIn 0.2s ease-out both;
+        }
+        #agy-custom-theme-modal-dialog {
+          animation: agyStudioDialogIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #agy-custom-theme-modal-dialog :focus-visible {
+          outline: 2px solid rgba(255, 255, 255, 0.85) !important;
+          outline-offset: 2px !important;
+        }
+        #agy-custom-theme-modal-dialog .agy-preset-card,
+        #agy-custom-theme-modal-dialog .agy-saved-media-card,
+        #agy-custom-theme-modal-dialog .agy-bubble-card,
+        #agy-custom-theme-modal-dialog .agy-input-card {
+          transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        #agy-custom-theme-modal-dialog .agy-preset-card:hover,
+        #agy-custom-theme-modal-dialog .agy-saved-media-card:hover,
+        #agy-custom-theme-modal-dialog .agy-bubble-card:hover,
+        #agy-custom-theme-modal-dialog .agy-input-card:hover {
+          transform: translateY(-1px);
+          border-color: rgba(255, 255, 255, 0.28);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          #agy-custom-theme-modal-backdrop,
+          #agy-custom-theme-modal-dialog {
+            animation: none !important;
+          }
+          #agy-custom-theme-modal-dialog .agy-preset-card:hover,
+          #agy-custom-theme-modal-dialog .agy-saved-media-card:hover,
+          #agy-custom-theme-modal-dialog .agy-bubble-card:hover,
+          #agy-custom-theme-modal-dialog .agy-input-card:hover {
+            transform: none !important;
+          }
+        }
+      `;
+      document.head.appendChild(uiStyle);
+    }
     let backdrop = document.getElementById('agy-custom-theme-modal-backdrop');
     if (!backdrop) {
       backdrop = document.createElement('div');
@@ -98,7 +149,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
               <button id="agy-studio-master-toggle" type="button" role="switch" aria-checked="true" style="padding: 5px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #f4f4f5; transition: all 0.15s ease;">Theme: ON</button>
-              <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+              <button id="agy-theme-modal-close-btn" type="button" aria-label="Close Custom Theme Studio" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s ease, color 0.15s ease;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
           </div>
           <div id="agy-theme-modal-body" style="flex: 1; overflow-y: auto; height: 100%;"></div>
@@ -142,14 +193,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     container.innerHTML = `
       <div id="agy-theme-scroll-container" style="padding: 24px 32px 48px 32px; max-width: 860px; margin: 0 auto; overflow-y: auto; height: 100%; color: #f4f4f5;">
         <div id="agy-studio-off-banner" style="display: ${st.themeEnabled ? 'none' : 'flex'}; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 11px 16px; margin-bottom: 14px;">
-          <span style="font-size: 12.5px; color: #e4e4e7;">Custom Theme is currently <strong>OFF</strong> (using default Antigravity UI). Your settings are preserved.</span>
+          <span style="font-size: 12.5px; color: #e4e4e7;">Custom theme is <strong>off</strong>. Your settings are saved.</span>
           <button id="agy-banner-turn-on" type="button" style="padding: 5px 12px; border-radius: 8px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer; white-space: nowrap;">Turn ON</button>
         </div>
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
-              <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Wallpaper, Pre-Baked Blur & Config</div>
-              <div style="font-size: 12.5px; color: #a1a1aa;">Balance artwork clarity, 120fps pre-baked frosted glass blur, or share config JSON.</div>
+              <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Backdrop, Blur &amp; Config</div>
+              <div style="font-size: 12.5px; color: #a1a1aa;">Adjust backdrop dimming, blur, and media settings, or share your config.</div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #d4d4d8; cursor: pointer;">
@@ -189,25 +240,45 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Boot Intro + Tawa Voice
+                ${String(st.themeName || '').toLowerCase().includes('venom') ? 'Symbiote Intro + Dark Braaam' : 'Boot Intro + Voice'}
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Sketch → Bloom Reveal
+                ${String(st.themeName || '').toLowerCase().includes('venom') ? 'Symbiote Noir Reveal' : 'Bloom Reveal'}
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Custom Greeting
+                ${String(st.themeName || '').toLowerCase().includes('venom') ? 'Symbiote Greeting' : 'Custom Greeting'}
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-task-voice-toggle" type="checkbox" ${st.taskVoiceEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Task Completion Voice
+                ${String(st.themeName || '').toLowerCase().includes('venom') ? 'Task Complete SFX' : 'Task Completion Voice'}
               </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
+                <input id="agy-bg-sound-toggle" type="checkbox" ${st.bgSoundEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Theme Sound (Loop)
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
+                <input id="agy-lyrics-toggle" type="checkbox" ${st.lyricsEnabled !== false ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Show Lyrics
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
+                <input id="agy-spotify-sync-toggle" type="checkbox" ${st.spotifySync !== false ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Spotify Live Lyrics
+              </label>
+              ${mainTheme.spotifyAmbient ? `
+              <div style="display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; border-left: 1px solid rgba(255,255,255,0.12);">
+                <span style="font-size: 11.5px; color: #a1a1aa;">Lyrics View:</span>
+                <button id="agy-studio-k-ambient" type="button" style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11px; cursor: pointer;">Chat</button>
+                <button id="agy-studio-k-split" type="button" style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11px; cursor: pointer;">Split</button>
+                <button id="agy-studio-k-stage" type="button" style="padding: 3px 8px; border-radius: 6px; background: rgba(29,185,84,0.22); border: 1px solid rgba(29,185,84,0.45); color: #bbf7d0; font-size: 11px; font-weight: 600; cursor: pointer;">Lyrics</button>
+              </div>
+              ` : ''}
               <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Voice &amp; Greetings ▾
+                Audio &amp; Greetings ▾
               </button>
               <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
                 Replay Intro
@@ -220,11 +291,29 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Task Completion Voice (Random)</span>
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Theme Sound (Per-Theme Loop)</span>
+                <span style="font-size: 11px; color: #a1a1aa;">${escapeHtml(st.themeName)}</span>
+              </div>
+              <select id="agy-theme-sound-select" style="width: 100%; background: rgba(0,0,0,0.45); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 6px 8px; font-size: 12px; cursor: pointer;">
+                <option value="__theme__" ${!((st.themeSounds || {})[st.themeName]) || (st.themeSounds || {})[st.themeName] === '__theme__' ? 'selected' : ''}>Theme Default (${escapeHtml(mainTheme.bgAudioName || (mainTheme.bgAudio ? mainTheme.bgAudio.split('/').pop() : 'None'))})</option>
+                <option value="__none__" ${(st.themeSounds || {})[st.themeName] === '__none__' ? 'selected' : ''}>Mute / No Sound</option>
+                ${Object.entries(THEMES).filter(([, t]) => t && t.bgAudio).map(([k, t]) => `<option value="${escapeHtml(t.bgAudio)}" ${(st.themeSounds || {})[st.themeName] === t.bgAudio ? 'selected' : ''}>Theme: ${escapeHtml(k)} · ${escapeHtml(t.bgAudioName || t.bgAudio.split('/').pop())}</option>`).join('')}
+                ${(st.taskVoices || []).map((v) => `<option value="${escapeHtml(v.url)}" ${(st.themeSounds || {})[st.themeName] === v.url ? 'selected' : ''}>Audio: ${escapeHtml(v.name || v.url.split('/').pop())}</option>`).join('')}
+              </select>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 11.5px; color: #a1a1aa;">Volume</span>
+                <input id="agy-bg-sound-vol" type="range" min="0" max="100" value="${st.bgSoundVol ?? 40}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+                <span id="agy-bg-sound-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bgSoundVol ?? 40}%</span>
+              </div>
+              <div style="font-size: 11px; color: #a1a1aa;">Pick a loop track for the active theme. Switches automatically when you change themes.</div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">${String(st.themeName || '').toLowerCase().includes('venom') ? 'Symbiote Task Complete SFX (Random)' : 'Task Completion Voice (Random)'}</span>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <button id="agy-task-voice-test" type="button" title="Preview random voice" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Test</button>
+                  <button id="agy-task-voice-test" type="button" title="Preview random audio" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Test</button>
                   <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
-                    Add Voice
+                    Add Audio
                     <input id="agy-task-voice-upload" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
                   </label>
                 </div>
@@ -235,7 +324,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <span id="agy-task-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.taskVoiceVol}%</span>
               </div>
               <div id="agy-task-voice-list" style="display: flex; flex-direction: column; gap: 5px; max-height: 112px; overflow-y: auto;"></div>
-              <div style="font-size: 11px; color: #71717a;">Audio is created only when a task completes and disposed immediately (0 MB RAM when idle).</div>
+              <div style="font-size: 11px; color: #a1a1aa;">Loaded on demand when a task finishes and cleared right away.</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
@@ -261,8 +350,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div>
-              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Avatars (User & AI Agent)</div>
-              <div style="font-size: 12px; color: #a1a1aa;">Profile badges rendered beside chat messages (auto-compressed WebP).</div>
+              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Avatars (User &amp; AI Agent)</div>
+              <div style="font-size: 12px; color: #a1a1aa;">Shown beside messages in chat.</div>
             </div>
             <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
               <div style="display: flex; align-items: center; gap: 8px;">
@@ -299,7 +388,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
         <div style="margin-bottom: 28px;">
           <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">User Chat Bubble</div>
-          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Mix and match bubble frame & ornament independently from the active wallpaper.</div>
+          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Pick a message bubble style independent of your active backdrop.</div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
             ${THEME_KEYS.map(name => {
               const th = THEMES[name];
@@ -313,7 +402,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                     <div style="position: relative; width: 192px; height: 46px; padding: 1.2px; border-radius: ${th.isScroll ? '6px' : '12px'}; background: ${th.frameBg}; box-shadow: 0 4px 14px rgba(0,0,0,0.45), 0 0 10px ${th.glow};">
                       <div style="position: relative; width: 100%; height: 100%; background: ${th.bg}; border: ${th.innerBorder || '1px solid ' + th.borderColor}; border-radius: ${th.isScroll ? '4px' : '11px'}; display: flex; align-items: center; padding: 0 16px;">
                         ${th.sticker ? `<div style="position: absolute; top: ${stickerTop}px; right: 8px; width: ${stickerW}px; height: ${stickerH}px; background-image: url('${th.sticker}'); background-size: contain; background-position: ${th.isOrnament ? 'center' : 'bottom center'}; background-repeat: no-repeat; pointer-events: none;"></div>` : ''}
-                        <span style="font-size: 13.5px; font-weight: 500; color: ${th.textColor};">Hello ✨</span>
+                        <span style="font-size: 13.5px; font-weight: 500; color: ${th.textColor};">Hello</span>
                       </div>
                     </div>
                   </div>
@@ -329,7 +418,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
         <div style="margin-bottom: 28px;">
           <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Composer Style</div>
-          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Customize the chat input frame without affecting keyboard shortcuts or attachments.</div>
+          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Style the message input box.</div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
             ${Object.entries(INPUT_STYLES).map(([key, item]) => {
               const isSelected = key === st.inputStyle;
@@ -648,7 +737,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       wpUpload.value = '';
       if (!mediaUrl) {
-        if (uploadStatus) uploadStatus.textContent = 'Could not read the selected file!';
+        if (uploadStatus) uploadStatus.textContent = 'Could not read the selected file.';
         return;
       }
 
@@ -661,11 +750,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (isVideo) {
         applyTheme({ wpMode: 'video', customVideo: mediaUrl, savedVideos: nextList, wpEnabled: true });
         syncModeButtons('video');
-        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Selected existing saved video!' : 'Saved & updated video wallpaper!';
+        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Selected existing video.' : 'Video backdrop updated.';
       } else {
         applyTheme({ wpMode: 'image', customWp: mediaUrl, savedImages: nextList, wpEnabled: true });
         syncModeButtons('image');
-        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Selected existing saved image!' : 'Saved & updated image wallpaper!';
+        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Selected existing image.' : 'Image backdrop updated.';
       }
       if (wpToggle) wpToggle.checked = true;
       renderPresetsSection();
@@ -769,7 +858,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const json = JSON.stringify(getState(), null, 2);
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           navigator.clipboard.writeText(json).then(() => {
-            exportBtn.textContent = 'Copied ✓';
+            exportBtn.textContent = 'Copied';
             setTimeout(() => { exportBtn.textContent = 'Export JSON'; }, 1500);
           }).catch(() => {
             if (importBox && importText) {
@@ -799,7 +888,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
+          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'bgSoundEnabled', 'bgSoundVol', 'themeSounds', 'lyricsEnabled', 'spotifySync', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -831,6 +920,24 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem(STORAGE_SKETCH_REVEAL);
       localStorage.removeItem(STORAGE_TAWA_GREETING);
       localStorage.removeItem(STORAGE_TASK_VOICE_ENABLED);
+      localStorage.removeItem('agy_bg_sound_enabled_v3');
+      localStorage.removeItem('agy_bg_sound_vol_v3');
+      localStorage.removeItem('agy_theme_sounds_v3');
+      localStorage.removeItem('agy_lyrics_enabled_v3');
+      localStorage.removeItem('agy_spotify_sync_v3');
+      localStorage.removeItem('agy_karaoke_layout_v3');
+      localStorage.removeItem('agy_karaoke_subview_v3');
+      localStorage.removeItem('agy_karaoke_style_v3');
+      localStorage.removeItem('agy_karaoke_bg_mode_v3');
+      localStorage.removeItem('agy_karaoke_vinyl_v3');
+      localStorage.removeItem('agy_karaoke_offset_v3');
+      localStorage.removeItem('agy_karaoke_hide_overview_v3');
+      localStorage.removeItem('agy_karaoke_auto_work_v3');
+      localStorage.removeItem('agy_karaoke_bass_v3');
+      localStorage.removeItem('agy_karaoke_ambient_opacity_v3');
+      localStorage.removeItem('agy_karaoke_queue_v3');
+      localStorage.removeItem('agy_karaoke_pool_mode_v3');
+      localStorage.removeItem('agy_karaoke_queue_v3');
       localStorage.removeItem(STORAGE_TASK_VOICE_VOL);
       localStorage.removeItem(STORAGE_CUSTOM_GREETINGS);
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};
@@ -906,6 +1013,52 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const customVgBox = container.querySelector('#agy-custom-vg-box');
     const taskVoiceUpload = container.querySelector('#agy-task-voice-upload');
     const taskVoiceTestBtn = container.querySelector('#agy-task-voice-test');
+    const bgSoundToggle = container.querySelector('#agy-bg-sound-toggle');
+    if (bgSoundToggle) {
+      bgSoundToggle.addEventListener('change', (e) => {
+        applyTheme({ bgSoundEnabled: Boolean(e.target.checked) });
+      });
+    }
+    const lyricsToggle = container.querySelector('#agy-lyrics-toggle');
+    if (lyricsToggle) {
+      lyricsToggle.addEventListener('change', (e) => {
+        applyTheme({ lyricsEnabled: Boolean(e.target.checked) });
+      });
+    }
+    const spotifySyncToggle = container.querySelector('#agy-spotify-sync-toggle');
+    if (spotifySyncToggle) {
+      spotifySyncToggle.addEventListener('change', (e) => {
+        applyTheme({ spotifySync: Boolean(e.target.checked) });
+      });
+    }
+    const kAmbBtn = container.querySelector('#agy-studio-k-ambient');
+    const kSplBtn = container.querySelector('#agy-studio-k-split');
+    const kStgBtn = container.querySelector('#agy-studio-k-stage');
+    if (kAmbBtn) kAmbBtn.addEventListener('click', () => { window.__AGY_KARAOKE__ && window.__AGY_KARAOKE__.setLayout('ambient'); });
+    if (kSplBtn) kSplBtn.addEventListener('click', () => { window.__AGY_KARAOKE__ && window.__AGY_KARAOKE__.setLayout('split'); });
+    if (kStgBtn) kStgBtn.addEventListener('click', () => {
+      const backdrop = document.getElementById('agy-custom-theme-modal-backdrop');
+      if (backdrop) backdrop.style.display = 'none';
+      window.__AGY_KARAOKE__ && window.__AGY_KARAOKE__.setLayout('stage');
+    });
+    const themeSoundSelect = container.querySelector('#agy-theme-sound-select');
+    if (themeSoundSelect) {
+      themeSoundSelect.addEventListener('change', (e) => {
+        const cur = getState();
+        const nextMap = { ...(cur.themeSounds || {}), [cur.themeName]: e.target.value };
+        applyTheme({ themeSounds: nextMap });
+      });
+    }
+    const bgSoundVolSlider = container.querySelector('#agy-bg-sound-vol');
+    const bgSoundVolVal = container.querySelector('#agy-bg-sound-vol-val');
+    if (bgSoundVolSlider) {
+      bgSoundVolSlider.addEventListener('input', (e) => {
+        const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+        if (bgSoundVolVal) bgSoundVolVal.textContent = v + '%';
+        applyTheme({ bgSoundVol: v }, { debounceSave: true });
+      });
+    }
+
     const taskVoiceVolSlider = container.querySelector('#agy-task-voice-vol');
     const taskVoiceVolVal = container.querySelector('#agy-task-voice-vol-val');
     const taskVoiceListEl = container.querySelector('#agy-task-voice-list');
@@ -918,15 +1071,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!taskVoiceListEl) return;
       const voices = getMediaLibrary('audio');
       if (voices.length === 0) {
-        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">No voice files yet. Click "Add Voice" to load one or more .mp3/.wav/.ogg/.m4a files.</div>`;
+        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #a1a1aa; padding: 6px 2px;">No audio files yet. Click "Add Audio" to load .mp3, .wav, .ogg, or .m4a files.</div>`;
         return;
       }
       taskVoiceListEl.innerHTML = voices.map((v, idx) => `
         <div style="display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03);">
           <span style="font-size: 10.5px; color: #93c5fd; min-width: 16px;">#${idx + 1}</span>
           <span style="flex: 1; font-size: 11.5px; color: #e4e4e7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</span>
-          <button type="button" class="agy-tv-play-btn" data-url="${escapeHtml(v.url)}" title="Preview" style="padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 10.5px; cursor: pointer;">▶</button>
-          <button type="button" class="agy-tv-del-btn" data-url="${escapeHtml(v.url)}" title="Delete voice" style="padding: 2px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
+          <button type="button" class="agy-tv-play-btn" data-url="${escapeHtml(v.url)}" title="Preview audio" aria-label="Preview audio" style="padding: 3px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.06-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"/></svg></button>
+          <button type="button" class="agy-tv-del-btn" data-url="${escapeHtml(v.url)}" title="Delete audio" aria-label="Delete audio" style="padding: 3px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
       `).join('');
 
@@ -965,7 +1118,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       taskVoiceUpload.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
         if (files.length === 0) return;
-        if (uploadStatus) uploadStatus.textContent = `Uploading ${files.length} voice(s)...`;
+        if (uploadStatus) uploadStatus.textContent = `Uploading ${files.length} audio file(s)...`;
         let nextVoices = getMediaLibrary('audio');
         for (const file of files) {
           const uploaded = await uploadMediaToServer(file, 'task_voice.mp3');
@@ -986,7 +1139,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         taskVoiceUpload.value = '';
         applyTheme({ taskVoices: nextVoices, taskVoiceEnabled: true });
         if (taskVoiceToggle) taskVoiceToggle.checked = true;
-        if (uploadStatus) uploadStatus.textContent = `Added ${files.length} voice(s) (${nextVoices.length} total)!`;
+        if (uploadStatus) uploadStatus.textContent = `Added ${files.length} audio file(s) (${nextVoices.length} total).`;
         renderTaskVoiceList();
       });
     }
@@ -995,7 +1148,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       customVgToggle.addEventListener('click', () => {
         const isHidden = customVgBox.style.display === 'none';
         customVgBox.style.display = isHidden ? 'grid' : 'none';
-        customVgToggle.textContent = isHidden ? 'Voice & Greetings ▴' : 'Voice & Greetings ▾';
+        customVgToggle.textContent = isHidden ? 'Audio & Greetings ▴' : 'Audio & Greetings ▾';
       });
     }
     if (greetingSaveBtn && greetingLinesEl) {
@@ -1054,7 +1207,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }
       applyTheme(patch);
       if (uploadStatus) {
-        uploadStatus.textContent = isVideo ? 'Removed video from library!' : (isAudio ? 'Removed voice from list!' : 'Removed image from library!');
+        uploadStatus.textContent = isVideo ? 'Removed video from library.' : (isAudio ? 'Removed audio file.' : 'Removed image from library.');
       }
       if (isAudio) {
         renderTaskVoiceList();
@@ -1085,7 +1238,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const th = THEMES[name];
         const activeCustom = isVideoTab ? curSt.customVideo : curSt.customWp;
         const isSelected = name === curSt.themeName && !activeCustom;
-        const wpThumb = resolveMediaUrl(th.wallpaper);
+        const wpThumb = resolveMediaUrl(th.previewThumb || th.wallpaper);
         const thumbBg = wpThumb
           ? `linear-gradient(180deg, rgba(0,0,0,0.15), rgba(14,12,12,0.85)), url('${sanitizeCssUrl(wpThumb)}')`
           : (th.pureBg || th.bg);
@@ -1144,8 +1297,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }).join('');
 
       host.innerHTML = `
-        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isVideoTab ? 'Live Video' : 'Static Image'} (${totalCount})</div>
-        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Built-in live wallpapers & all video backgrounds you have uploaded.' : 'Built-in static presets & all image wallpapers you have uploaded.'}</div>
+        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets: ${isVideoTab ? 'Live Video' : 'Static Image'} (${totalCount})</div>
+        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Built-in video presets and your uploaded loops.' : 'Built-in themes and your uploaded backdrops.'}</div>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
           ${builtInHtml}
           ${savedHtml}

@@ -16,14 +16,205 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     }
     teardownBootOverlay();
 
+    const isVenom = String(st.themeName || '').toLowerCase().includes('venom');
+    const isRandy = String(st.themeName || '').toLowerCase().includes('randy');
+    const isSpotify = String(st.themeName || '').toLowerCase().includes('spotify');
+    if (isVenom || isRandy || isSpotify) {
+      const videoUrl = isSpotify ? '' : resolveMediaUrl(isRandy ? 'assets/randy-spiderman.mp4' : 'assets/venom-bokeh.mp4');
+      const posterUrl = isSpotify ? '' : resolveMediaUrl(isRandy ? 'assets/randy-spiderman-poster.jpg' : 'assets/venom-bokeh-poster.jpg');
+      const braaamUrl = (isRandy || isSpotify) ? '' : resolveMediaUrl('assets/voice/venom_braaam.mp3');
+
+      const cinemaStyle = document.createElement('style');
+      cinemaStyle.id = 'agy-boot-styles';
+      cinemaStyle.textContent = `
+        #agy-boot-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 2147483000;
+          background: ${isSpotify ? 'radial-gradient(circle at 28% 36%, rgba(255,255,255,0.055) 0%, transparent 50%), linear-gradient(160deg, #0b0b10 0%, #060609 100%)' : (isRandy ? '#08080c' : '#020203')};
+          overflow: hidden;
+          user-select: none;
+          cursor: pointer;
+          opacity: 1;
+          transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #agy-boot-overlay.done { opacity: 0; pointer-events: none; }
+        #agy-boot-overlay.done.instant { display: none; transition: none; }
+        #agy-boot-overlay .agy-noir-vid {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          object-position: ${isRandy ? 'center center' : 'right center'};
+          opacity: 0;
+          transform: scale(1.03);
+          transition: opacity 1.8s cubic-bezier(0.22, 1, 0.36, 1), transform 4.6s cubic-bezier(0.22, 1, 0.36, 1);
+          pointer-events: none;
+        }
+        #agy-boot-overlay.revealed .agy-noir-vid {
+          opacity: ${isRandy ? '0.42' : '1'};
+          transform: scale(1);
+        }
+        #agy-boot-overlay .agy-noir-title-wrap {
+          position: absolute;
+          left: clamp(48px, 8vw, 136px);
+          top: 50%;
+          transform: translateY(-50%);
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          pointer-events: none;
+        }
+        #agy-boot-overlay .agy-noir-kicker {
+          font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif;
+          font-size: ${isSpotify ? '13px' : '10px'};
+          font-weight: 500;
+          letter-spacing: ${isSpotify ? '-0.005em' : '0.42em'};
+          color: ${(isRandy || isSpotify) ? '#a1a1aa' : '#a1a1aa'};
+          opacity: 0;
+          transform: translateY(6px);
+          transition: opacity ${isSpotify ? '0.65s ease 0.12s' : '1.1s ease 0.45s'}, transform ${isSpotify ? '0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s' : '1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.45s'};
+        }
+        #agy-boot-overlay .agy-noir-title {
+          font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+          font-size: ${isSpotify ? 'clamp(30px, 3.6vw, 46px)' : 'clamp(28px, 3.4vw, 44px)'};
+          font-weight: ${(isRandy || isSpotify) ? '700' : '300'};
+          letter-spacing: ${isSpotify ? '-0.028em' : (isRandy ? '0.14em' : '0.36em')};
+          line-height: 1.15;
+          color: #f5f5f7;
+          margin: 0;
+          opacity: 0;
+          transform: translateY(8px);
+          transition: opacity ${isSpotify ? '0.75s ease 0.2s' : '1.3s ease 0.25s'}, transform ${isSpotify ? '0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.2s' : '1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.25s'}, letter-spacing 2.8s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+        }
+        #agy-boot-overlay .agy-noir-rule {
+          width: 0;
+          height: 1px;
+          background: ${isSpotify ? 'rgba(255, 255, 255, 0.24)' : (isRandy ? '#d97777' : '#b91c1c')};
+          transition: width ${isSpotify ? '0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.35s' : '1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.7s'};
+        }
+        #agy-boot-overlay.revealed .agy-noir-kicker,
+        #agy-boot-overlay.revealed .agy-noir-title {
+          opacity: 1;
+          transform: translateY(0);
+        }
+        #agy-boot-overlay.revealed .agy-noir-title { letter-spacing: ${isSpotify ? '-0.028em' : (isRandy ? '0.20em' : '0.42em')}; }
+        #agy-boot-overlay.revealed .agy-noir-rule { width: ${isSpotify ? '48px' : '72px'}; }
+        #agy-boot-overlay .agy-noir-skip {
+          position: absolute;
+          left: clamp(48px, 8vw, 136px);
+          bottom: 34px;
+          z-index: 3;
+          font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+          font-size: ${isSpotify ? '12px' : '10px'};
+          font-weight: 500;
+          letter-spacing: ${isSpotify ? '0' : '0.28em'};
+          color: ${isSpotify ? '#a1a1aa' : 'rgba(180, 180, 188, 0.78)'};
+          opacity: 0;
+          transition: opacity ${isSpotify ? '0.6s ease 0.45s' : '1s ease 1.1s'};
+          pointer-events: none;
+        }
+        #agy-boot-overlay.revealed .agy-noir-skip { opacity: 1; }
+        @media (prefers-reduced-motion: reduce) {
+          #agy-boot-overlay,
+          #agy-boot-overlay .agy-noir-vid,
+          #agy-boot-overlay .agy-noir-kicker,
+          #agy-boot-overlay .agy-noir-title,
+          #agy-boot-overlay .agy-noir-rule,
+          #agy-boot-overlay .agy-noir-skip {
+            transition: none !important;
+          }
+          #agy-boot-overlay .agy-noir-kicker,
+          #agy-boot-overlay .agy-noir-title {
+            transform: none !important;
+          }
+        }
+      `;
+      document.head.appendChild(cinemaStyle);
+
+      const overlay = document.createElement('section');
+      overlay.id = 'agy-boot-overlay';
+      overlay.setAttribute('aria-label', isSpotify ? 'Antigravity intro' : (isRandy ? 'Randy Spider-Man Intro' : 'Venom Cinema Intro'));
+      overlay.innerHTML = `
+        ${videoUrl ? `<video class="agy-noir-vid" src="${videoUrl}" poster="${posterUrl}" autoplay muted loop playsinline></video>` : ''}
+        <div class="agy-noir-title-wrap">
+          <div class="agy-noir-kicker">${isSpotify ? 'Antigravity' : (isRandy ? 'SOUTH PARK · S15E11' : 'SYMBIOTE NOIR')}</div>
+          <h1 class="agy-noir-title">${isSpotify ? 'Ready when you are.' : (isRandy ? 'I CAN SAVE HER' : 'ANTIGRAVITY')}</h1>
+          <div class="agy-noir-rule"></div>
+        </div>
+        <div class="agy-noir-skip">${isSpotify ? 'Click or press Esc' : 'CLICK OR PRESS ESC'}</div>
+      `;
+      document.body.appendChild(overlay);
+
+      if (braaamUrl) {
+        try {
+          stopBootAudio();
+          const audio = new Audio(braaamUrl);
+          audio.volume = 0.95;
+          window.__AGY_BOOT_AUDIO__ = audio;
+          audio.play().catch(() => {});
+        } catch (e) {}
+      }
+
+      let finished = false;
+      function dismissCinema(instant = false) {
+        if (finished) return;
+        finished = true;
+        clearBootTimers();
+        window.__AGY_BOOT_FINISHED__ = true;
+        if (instant) {
+          stopBootAudio();
+          overlay.classList.add('done', 'instant');
+          scheduleRevealWhenReady(false);
+          return;
+        }
+        overlay.classList.add('done');
+        scheduleRevealWhenReady(false);
+        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
+          overlay.style.display = 'none';
+        }, 1100));
+      }
+
+      overlay.addEventListener('click', () => dismissCinema(false), { once: true });
+      window.__AGY_BOOT_KEYDOWN__ = (e) => {
+        if (overlay.classList.contains('done')) return;
+        if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissCinema(e.key === 'Escape');
+        }
+      };
+      window.addEventListener('keydown', window.__AGY_BOOT_KEYDOWN__, true);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => overlay.classList.add('revealed'));
+      });
+      window.__AGY_BOOT_TIMERS__.push(setTimeout(() => dismissCinema(false), isSpotify ? 2600 : 4400));
+      window.__AGY_BOOT_PLAYED__ = true;
+      return;
+    }
+
     const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
-    const voiceUrls = {
+    const voiceUrls = isVenom ? {
+      1: resolveMediaUrl('assets/voice/venom_bass_hit.mp3'),
+      2: resolveMediaUrl('assets/voice/venom_bass_hit.mp3'),
+      3: resolveMediaUrl('assets/voice/venom_boot_impact.mp3'),
+      4: resolveMediaUrl('assets/voice/venom_boot_impact.mp3')
+    } : {
       1: resolveMediaUrl(BOOT_ASSETS.voice1 || 'assets/voice/tawa_voice1.mp3'),
       2: resolveMediaUrl(BOOT_ASSETS.voice2 || 'assets/voice/tawa_voice2.mp3'),
       3: resolveMediaUrl(BOOT_ASSETS.voice3 || 'assets/voice/tawa_voice3.mp3'),
       4: resolveMediaUrl(BOOT_ASSETS.voice4 || 'assets/voice/tawa_voice4.mp3')
     };
+    const accentHex = isVenom ? '#dc2626' : '#60a5fa';
+    const accentSoft = isVenom ? 'rgba(220,38,38,0.34)' : 'rgba(255,255,255,0.34)';
+    const bgPos = isVenom ? 'right center' : 'center center';
+    const flashBg = isVenom
+      ? 'radial-gradient(circle at 75% 45%, rgba(220,38,38,0.44) 0%, rgba(16,10,12,0.92) 52%, rgba(5,4,5,0.98) 100%)'
+      : 'radial-gradient(circle at 82% 85%, rgba(255,255,255,0.96) 0%, rgba(212,212,216,0.78) 48%, rgba(161,161,170,0.55) 100%)';
 
     const bootStyle = document.createElement('style');
     bootStyle.id = 'agy-boot-styles';
@@ -51,18 +242,20 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: absolute;
         inset: -8px;
         z-index: 0;
-        background: url("${starfieldUrl}") center center / cover no-repeat;
-        filter: blur(1.2px) brightness(0.62) contrast(1.08);
+        background: url("${starfieldUrl}") ${bgPos} / cover no-repeat;
+        filter: ${isVenom ? 'brightness(0.76) contrast(1.06)' : 'blur(1.2px) brightness(0.62) contrast(1.08)'};
         opacity: 0;
         transition: opacity 0.85s ease;
         pointer-events: none;
       }
-      #agy-boot-overlay.hud-mode .agy-boot-starfield { opacity: 0.55; }
+      #agy-boot-overlay.hud-mode .agy-boot-starfield { opacity: ${isVenom ? '0.88' : '0.55'}; }
       #agy-boot-overlay .agy-boot-vignette {
         position: absolute;
         inset: 0;
         z-index: 0;
-        background: radial-gradient(circle at 50% 48%, rgba(4,4,6,0.25) 20%, rgba(4,4,6,0.74) 100%);
+        background: ${isVenom
+          ? 'radial-gradient(circle at 68% 46%, rgba(6,5,6,0.18) 16%, rgba(4,3,4,0.88) 100%)'
+          : 'radial-gradient(circle at 50% 48%, rgba(4,4,6,0.25) 20%, rgba(4,4,6,0.74) 100%)'};
         opacity: 0;
         transition: opacity 0.85s ease;
         pointer-events: none;
@@ -96,7 +289,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         z-index: 2147483001;
         pointer-events: none;
         opacity: 0;
-        background: radial-gradient(circle at 82% 85%, rgba(255,255,255,0.96) 0%, rgba(212,212,216,0.78) 48%, rgba(161,161,170,0.55) 100%);
+        background: ${flashBg};
       }
       #agy-flash-curtain.burst { animation: agyFlashBurst 1.15s cubic-bezier(0.22,1,0.36,1) forwards; }
       @keyframes agyFlashBurst { 0% { opacity: 0; } 28% { opacity: 0.92; } 100% { opacity: 0; } }
@@ -118,7 +311,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay .agy-boot-brand .sub-line { font-size: 9px; color: #71717a; letter-spacing: 0.22em; }
       #agy-boot-overlay .agy-boot-rev { margin-top: 10px; font-size: 9.5px; color: #52525b; display: flex; align-items: center; gap: 8px; }
-      #agy-boot-overlay .agy-boot-rev .blue-rev { color: #60a5fa; }
+      #agy-boot-overlay .agy-boot-rev .blue-rev { color: ${accentHex}; }
 
       #agy-boot-overlay .agy-boot-skip {
         cursor: pointer; background: transparent; border: none; color: #71717a;
@@ -168,19 +361,19 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay .agy-hud-subtitle { font-size: 10.5px; letter-spacing: 0.38em; color: #8c8c94; margin-bottom: 30px; }
       #agy-boot-overlay .agy-hud-btn {
-        position: relative; overflow: hidden; cursor: pointer; background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.34); color: #e4e4e7; padding: 9px 26px;
+        position: relative; overflow: hidden; cursor: pointer; background: ${isVenom ? 'rgba(14,8,10,0.62)' : 'rgba(255,255,255,0.03)'};
+        border: 1px solid ${accentSoft}; color: #e4e4e7; padding: 9px 26px;
         font-family: inherit; font-size: 11px; letter-spacing: 0.2em; transition: border-color 0.2s ease, color 0.2s ease;
       }
       #agy-boot-overlay .agy-hud-btn::before {
-        content: ''; position: absolute; inset: 0; background: #ffffff; transform: scaleX(0); transform-origin: left center;
+        content: ''; position: absolute; inset: 0; background: ${isVenom ? '#dc2626' : '#ffffff'}; transform: scaleX(0); transform-origin: left center;
         transition: transform 0.28s cubic-bezier(0.22,1,0.36,1); z-index: 0;
       }
       #agy-boot-overlay .agy-hud-btn span { position: relative; z-index: 1; }
       #agy-boot-overlay .agy-hud-btn:hover::before,
       #agy-boot-overlay .agy-hud-btn.triggered::before { transform: scaleX(1); }
       #agy-boot-overlay .agy-hud-btn:hover,
-      #agy-boot-overlay .agy-hud-btn.triggered { color: #000000; border-color: #ffffff; }
+      #agy-boot-overlay .agy-hud-btn.triggered { color: ${isVenom ? '#ffffff' : '#000000'}; border-color: ${isVenom ? '#ef4444' : '#ffffff'}; }
       #agy-boot-overlay .agy-hud-hint { margin-top: 12px; font-size: 9.5px; color: #52525b; letter-spacing: 0.14em; }
 
       #agy-boot-overlay .agy-id-table { width: 290px; padding: 12px 0; margin-bottom: 22px; display: flex; flex-direction: column; gap: 7px; font-size: 10.5px; }
@@ -199,7 +392,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         clip-path: inset(85% 0 0 0); opacity: 0;
         transition: clip-path 1.05s cubic-bezier(0.35,0.05,0.25,1), opacity 0.12s ease, filter 0.45s ease;
       }
-      #agy-boot-overlay .agy-icon-color-fill.filled { clip-path: inset(13% 0 0 0); opacity: 1; filter: drop-shadow(0 0 14px rgba(59,130,246,0.28)); }
+      #agy-boot-overlay .agy-icon-color-fill.filled { clip-path: inset(13% 0 0 0); opacity: 1; filter: drop-shadow(0 0 14px ${isVenom ? 'rgba(220,38,38,0.42)' : 'rgba(59,130,246,0.28)'}); }
 
       #agy-boot-overlay .agy-dot-grid-small { font-size: 10px; letter-spacing: 0.48em; color: #52525b; line-height: 1.8; }
       #agy-boot-overlay .agy-hex-column {
@@ -212,15 +405,18 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       #agy-boot-overlay .agy-arc-svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: agySpinCW 4.2s linear infinite; }
       #agy-boot-overlay .agy-arc-svg-inner { position: absolute; inset: 28px; width: calc(100% - 56px); height: calc(100% - 56px); animation: agySpinCCW 5.5s linear infinite; }
       #agy-boot-overlay .agy-orbit-dots { position: absolute; inset: 42px; border-radius: 50%; animation: agySpinCW 3.4s linear infinite; }
-      #agy-boot-overlay .agy-orbit-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #60a5fa; }
+      #agy-boot-overlay .agy-orbit-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: ${accentHex}; }
       #agy-boot-overlay .agy-orbit-dot.w { background: #ffffff; width: 3px; height: 3px; }
       @keyframes agySpinCW { to { transform: rotate(360deg); } }
       @keyframes agySpinCCW { to { transform: rotate(-360deg); } }
 
       #agy-boot-overlay .agy-welcome-eyebrow { font-size: 16px; font-weight: 700; letter-spacing: 0.26em; color: #f4f4f5; margin-bottom: 10px; }
       #agy-boot-overlay .agy-welcome-solid-box {
-        background: #ffffff; color: #050505; padding: 4px 18px; font-family: 'Segoe UI', system-ui, sans-serif;
-        font-size: 17px; font-weight: 800; letter-spacing: 0.16em; margin-bottom: 22px; box-shadow: 0 0 28px rgba(255,255,255,0.22);
+        background: ${isVenom ? '#0a0708' : '#ffffff'}; color: ${isVenom ? '#f4f4f5' : '#050505'};
+        border: ${isVenom ? '1px solid rgba(220,38,38,0.65)' : 'none'};
+        padding: 4px 18px; font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 17px; font-weight: 800; letter-spacing: 0.16em; margin-bottom: 22px;
+        box-shadow: ${isVenom ? '0 0 28px rgba(220,38,38,0.28)' : '0 0 28px rgba(255,255,255,0.22)'};
       }
       #agy-boot-overlay .agy-welcome-flare-wrap { position: relative; width: 260px; height: 58px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
       #agy-boot-overlay .agy-welcome-flare-wrap img { width: 46px; height: 46px; object-fit: contain; position: relative; z-index: 2; }
@@ -229,9 +425,9 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: absolute; left: 50%; transform: translateX(-50%); width: 33.33vw; max-width: 440px;
         bottom: 4px; height: 2px; background: rgba(255,255,255,0.12);
       }
-      #agy-boot-overlay .agy-bottom-progress-bar { width: 0%; height: 100%; background: #ffffff; transition: width 0.55s cubic-bezier(0.22,1,0.36,1); }
+      #agy-boot-overlay .agy-bottom-progress-bar { width: 0%; height: 100%; background: ${isVenom ? '#dc2626' : '#ffffff'}; transition: width 0.55s cubic-bezier(0.22,1,0.36,1); }
       #agy-boot-overlay .agy-eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; margin-right: 10px; }
-      #agy-boot-overlay .agy-eq-bars span { width: 2px; background: #60a5fa; animation: agyEqPulse 0.9s ease-in-out infinite alternate; }
+      #agy-boot-overlay .agy-eq-bars span { width: 2px; background: ${accentHex}; animation: agyEqPulse 0.9s ease-in-out infinite alternate; }
       #agy-boot-overlay .agy-eq-bars span:nth-child(2) { animation-delay: 0.2s; }
       #agy-boot-overlay .agy-eq-bars span:nth-child(3) { animation-delay: 0.4s; }
       @keyframes agyEqPulse { from { height: 3px; opacity: 0.45; } to { height: 11px; opacity: 1; } }
@@ -254,11 +450,11 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       <header class="agy-boot-header">
         <div class="agy-boot-brand">
           <strong>ANTIGRAVITY</strong>
-          <span class="sub-line">SYNTHESIZE INTELLIGENCE</span>
+          <span class="sub-line">${isVenom ? 'SYMBIOTE DARK PROTOCOL' : 'SYNTHESIZE INTELLIGENCE'}</span>
           <div class="agy-boot-rev">
-            <span>REV 0.1.9</span>
+            <span>${isVenom ? 'HOST NODE 01' : 'REV 0.1.9'}</span>
             <span>•</span>
-            <span class="blue-rev" id="agy-hud-clock">WEB PROFILE 00:00:00</span>
+            <span class="blue-rev" id="agy-hud-clock">${isVenom ? 'SYMBIOTE LINK 00:00:00' : 'WEB PROFILE 00:00:00'}</span>
           </div>
         </div>
         <button class="agy-boot-skip" id="agy-boot-skip" type="button">SKIP ▸</button>
@@ -268,44 +464,44 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         <div class="agy-boot-stage active" id="agy-stage-0">
           <img class="agy-splash-logo" id="agy-splash-logo" src="${iconColorUrl}" alt="Antigravity" />
           <div class="agy-splash-wordmark">ANTIGRAVITY</div>
-          <div class="agy-splash-caption">SYNTHESIZE INTELLIGENCE</div>
+          <div class="agy-splash-caption">${isVenom ? 'SYMBIOTE DARK PROTOCOL' : 'SYNTHESIZE INTELLIGENCE'}</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-1">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">ACCESS PERMISSION</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">AUTHORIZATION REQUIRED</div>
+          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">${isVenom ? 'SYMBIOTE LINK' : 'ACCESS PERMISSION'}</span></div>
+          <div class="agy-hud-subtitle" data-stagger="14">${isVenom ? 'HOST AUTHORIZATION REQUIRED' : 'AUTHORIZATION REQUIRED'}</div>
           <button class="agy-hud-btn" id="agy-btn-grant" type="button">
-            <span>GRANT ACCESS</span>
+            <span>${isVenom ? 'INITIATE BOND' : 'GRANT ACCESS'}</span>
           </button>
           <div class="agy-hud-hint">Press Enter / Space or click the button to continue</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-2">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">IDENTITY VERIFICATION</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">OPERATOR CLEARANCE</div>
+          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">${isVenom ? 'HOST VERIFICATION' : 'IDENTITY VERIFICATION'}</span></div>
+          <div class="agy-hud-subtitle" data-stagger="14">${isVenom ? 'SYMBIOTE CLEARANCE' : 'OPERATOR CLEARANCE'}</div>
           <div class="agy-id-table">
-            <div class="agy-id-row"><span>OPERATOR</span><span>SENSEI</span></div>
-            <div class="agy-id-row"><span>OPERATOR UID</span><span>0042</span></div>
-            <div class="agy-id-row"><span>CLEARANCE LEVEL</span><span>∞</span></div>
+            <div class="agy-id-row"><span>${isVenom ? 'HOST' : 'OPERATOR'}</span><span>${isVenom ? 'SYMBIOTE' : 'ACTIVE'}</span></div>
+            <div class="agy-id-row"><span>${isVenom ? 'DESIGNATION' : 'OPERATOR UID'}</span><span>${isVenom ? 'VENOM-01' : '0042'}</span></div>
+            <div class="agy-id-row"><span>${isVenom ? 'SYNC STATE' : 'CLEARANCE LEVEL'}</span><span>${isVenom ? 'UNBOUND' : '∞'}</span></div>
           </div>
           <button class="agy-hud-btn" id="agy-btn-confirm" type="button">
-            <span>CONFIRM IDENTITY</span>
+            <span>${isVenom ? 'CONFIRM BOND' : 'CONFIRM IDENTITY'}</span>
           </button>
           <div class="agy-hud-hint">Press Enter / Space or click the button to confirm</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-morph">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" id="agy-morph-title" data-stagger="16">PROCESSING REQUEST</span></div>
-          <div class="agy-hud-subtitle" id="agy-morph-sub" data-stagger="10" style="margin-bottom:10px">ACCESS REQUEST RECEIVED</div>
+          <div style="margin-bottom:6px"><span class="agy-hud-title" id="agy-morph-title" data-stagger="16">${isVenom ? 'SYNCHRONIZING HOST' : 'PROCESSING REQUEST'}</span></div>
+          <div class="agy-hud-subtitle" id="agy-morph-sub" data-stagger="10" style="margin-bottom:10px">${isVenom ? 'SYMBIOTE CORE LINKING' : 'ACCESS REQUEST RECEIVED'}</div>
           <div class="agy-icon-morph-box">
             <svg class="agy-icon-outline-svg" id="agy-icon-outline-svg" viewBox="0 0 256 256">
               <defs>
                 <linearGradient id="agyBootStrokeGrad" x1="10%" y1="90%" x2="88%" y2="12%">
-                  <stop offset="0%" stop-color="#3b82f6" />
-                  <stop offset="38%" stop-color="#22c55e" />
-                  <stop offset="68%" stop-color="#f59e0b" />
-                  <stop offset="86%" stop-color="#ef4444" />
-                  <stop offset="100%" stop-color="#3b82f6" />
+                  <stop offset="0%" stop-color="${isVenom ? '#991b1b' : '#3b82f6'}" />
+                  <stop offset="38%" stop-color="${isVenom ? '#dc2626' : '#22c55e'}" />
+                  <stop offset="68%" stop-color="${isVenom ? '#e2e8f0' : '#f59e0b'}" />
+                  <stop offset="86%" stop-color="${isVenom ? '#b91c1c' : '#ef4444'}" />
+                  <stop offset="100%" stop-color="${isVenom ? '#f4f4f5' : '#3b82f6'}" />
                 </linearGradient>
               </defs>
               <path
@@ -335,20 +531,20 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
               <div class="agy-orbit-dot w" style="bottom:24%;right:28%"></div>
             </div>
             <div>
-              <div class="agy-hud-title" data-stagger="24" style="font-size:17px;letter-spacing:0.1em;margin-bottom:6px">COMPLETE · AUTHENTICATED</div>
-              <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:0;font-size:9px;letter-spacing:0.24em">READ COMPLETE · VERIFIED</div>
+              <div class="agy-hud-title" data-stagger="24" style="font-size:17px;letter-spacing:0.1em;margin-bottom:6px">${isVenom ? 'BOND COMPLETE · LINKED' : 'COMPLETE · AUTHENTICATED'}</div>
+              <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:0;font-size:9px;letter-spacing:0.24em">${isVenom ? 'HOST VERIFIED · SYMBIOTE READY' : 'READ COMPLETE · VERIFIED'}</div>
             </div>
           </div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-6">
-          <div class="agy-welcome-eyebrow" data-stagger="28">WELCOME TO</div>
+          <div class="agy-welcome-eyebrow" data-stagger="28">${isVenom ? 'WE ARE' : 'WELCOME TO'}</div>
           <div class="agy-welcome-solid-box agy-welcome-reveal" style="animation-delay:240ms">ANTIGRAVITY</div>
           <div class="agy-welcome-flare-wrap agy-welcome-reveal" style="animation-delay:360ms">
             <img src="${iconColorUrl}" alt="Antigravity" />
           </div>
           <div class="agy-dot-grid-small agy-welcome-reveal" style="margin-bottom:8px;animation-delay:460ms">A N T I G R A V I T Y</div>
-          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.2em;animation-delay:540ms">WELCOME, SENSEI • SESSION READY</div>
+          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.2em;animation-delay:540ms">${isVenom ? 'SYMBIOTE LINK ACTIVE • SESSION READY' : 'SESSION READY'}</div>
         </div>
       </div>
 
@@ -360,7 +556,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           <span id="agy-boot-step-label">[ 01 / 06 ] AUTHORIZATION</span>
         </div>
         <span id="agy-boot-status-bottom">AWAITING OPERATOR CONSENT</span>
-        <span>ID CONFIRMED : 0042</span>
+        <span>${isVenom ? 'HOST ID : VENOM-01' : 'ID CONFIRMED : 0042'}</span>
         <div class="agy-bottom-progress-track">
           <div class="agy-bottom-progress-bar" id="agy-bottom-progress"></div>
         </div>
@@ -399,15 +595,17 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         if (bootActx.state === 'suspended') bootActx.resume();
         const osc = bootActx.createOscillator();
         const g = bootActx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, bootActx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.45, bootActx.currentTime + dur);
-        g.gain.setValueAtTime(vol, bootActx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, bootActx.currentTime + dur);
+        const f0 = isVenom ? Math.max(78, freq * 0.18) : freq;
+        const d0 = isVenom ? dur * 1.9 : dur;
+        osc.type = isVenom ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f0, bootActx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(isVenom ? f0 * 0.58 : f0 * 1.45, bootActx.currentTime + d0);
+        g.gain.setValueAtTime(isVenom ? vol * 1.6 : vol, bootActx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, bootActx.currentTime + d0);
         osc.connect(g);
         g.connect(bootActx.destination);
         osc.start();
-        osc.stop(bootActx.currentTime + dur);
+        osc.stop(bootActx.currentTime + d0);
       } catch (e) {}
     }
 
@@ -486,14 +684,22 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           });
         }
       }
-      const meta = [
+      const meta = isVenom ? [
+        ['[ 00 / 06 ] INITIALIZING', 'WAKING SYMBIOTE CORE...', 10],
+        ['[ 01 / 06 ] SYMBIOTE LINK', 'AWAITING HOST CONSENT', 24],
+        ['[ 02 / 06 ] HOST CHECK', 'VENOM-01 / UNBOUND READY', 42],
+        ['[ 03 / 06 ] NEURAL BOND', 'SYNCHRONIZING HOST CORE', 58],
+        ['[ 04 / 06 ] DARK CHANNEL', 'LOCKING SYMBIOTE KEYS', 74],
+        ['[ 05 / 06 ] VERIFY', 'BOND AUTHORIZED', 90],
+        ['[ 06 / 06 ] WE ARE', 'SYMBIOTE SESSION ACTIVE', 100]
+      ] : [
         ['[ 00 / 06 ] INITIALIZING', 'LOADING KERNEL...', 10],
         ['[ 01 / 06 ] AUTHORIZATION', 'AWAITING OPERATOR CONSENT', 24],
         ['[ 02 / 06 ] IDENTITY CHECK', 'UID 0042 / LEVEL ∞ READY', 42],
         ['[ 03 / 06 ] ACCESS VECTOR', 'SYNCHRONIZING NEURAL CORE', 58],
         ['[ 04 / 06 ] PERMISSION STREAM', 'STREAMING CLEARANCE KEYS', 74],
         ['[ 05 / 06 ] VERIFY', 'PERMISSION AUTHORIZED', 90],
-        ['[ 06 / 06 ] WELCOME', 'SENSEI SESSION ACTIVE', 100]
+        ['[ 06 / 06 ] WELCOME', 'SESSION ACTIVE', 100]
       ];
       stepLabel.textContent = meta[idx][0];
       statusBottom.textContent = meta[idx][1];
@@ -525,10 +731,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     }
 
     function runAutoSequenceAfterConfirm() {
-      morphTitle.dataset.rawText = 'PROCESSING REQUEST';
-      morphTitle.textContent = 'PROCESSING REQUEST';
-      morphSub.dataset.rawText = 'ACCESS REQUEST RECEIVED';
-      morphSub.textContent = 'ACCESS REQUEST RECEIVED';
+      morphTitle.dataset.rawText = isVenom ? 'SYNCHRONIZING HOST' : 'PROCESSING REQUEST';
+      morphTitle.textContent = morphTitle.dataset.rawText;
+      morphSub.dataset.rawText = isVenom ? 'SYMBIOTE CORE LINKING' : 'ACCESS REQUEST RECEIVED';
+      morphSub.textContent = morphSub.dataset.rawText;
       iconOutlineSvg.classList.remove('fade-stroke');
       colorFillImg.classList.remove('filled');
       outlinePath.classList.remove('trace');
@@ -544,10 +750,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         fillPhaseStarted = true;
 
         // Fill immediately on stroke completion while swapping the caption concurrently
-        morphTitle.dataset.rawText = 'VERIFYING CLEARANCE';
-        morphTitle.textContent = 'VERIFYING CLEARANCE';
-        morphSub.dataset.rawText = 'PERMISSION READ STARTED';
-        morphSub.textContent = 'PERMISSION READ STARTED';
+        morphTitle.dataset.rawText = isVenom ? 'VERIFYING BOND' : 'VERIFYING CLEARANCE';
+        morphTitle.textContent = morphTitle.dataset.rawText;
+        morphSub.dataset.rawText = isVenom ? 'DARK CHANNEL LOCKED' : 'PERMISSION READ STARTED';
+        morphSub.textContent = morphSub.dataset.rawText;
         showStage(4, true);
         startHexStream(true);
         void colorFillImg.offsetWidth;
@@ -586,7 +792,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       const sec = Math.floor((performance.now() - bootStartMs) / 1000);
       const mm = String(Math.floor(sec / 60)).padStart(2, '0');
       const ss = String(sec % 60).padStart(2, '0');
-      hudClock.textContent = `WEB PROFILE 00:${mm}:${ss}`;
+      hudClock.textContent = `${isVenom ? 'SYMBIOTE LINK' : 'WEB PROFILE'} 00:${mm}:${ss}`;
     }, 250);
 
     showStage(0, false);

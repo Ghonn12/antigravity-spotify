@@ -6,6 +6,11 @@
   const DEFAULT_THEME_KEY = THEME_KEYS[0] || 'Default';
 
   if (window.__AGY_MOD_VER__ !== BUILD_VER) {
+    if (window.__AGY_KARAOKE__ && typeof window.__AGY_KARAOKE__.teardown === 'function') {
+      try { window.__AGY_KARAOKE__.teardown(); } catch (e) {}
+    }
+    delete window.__AGY_KARAOKE__;
+    delete window.__AGY_LAZY_KARAOKE__;
     window.__AGY_MOD_VER__ = BUILD_VER;
     window.__AGY_LOADED_MODS__ = {};
   }
@@ -58,6 +63,11 @@
   const STORAGE_TASK_VOICES = 'agy_task_voices_v3';
   const STORAGE_TASK_VOICE_ENABLED = 'agy_task_voice_enabled_v3';
   const STORAGE_TASK_VOICE_VOL = 'agy_task_voice_vol_v3';
+  const STORAGE_BG_SOUND_ENABLED = 'agy_bg_sound_enabled_v3';
+  const STORAGE_BG_SOUND_VOL = 'agy_bg_sound_vol_v3';
+  const STORAGE_THEME_SOUNDS = 'agy_theme_sounds_v3';
+  const STORAGE_LYRICS_ENABLED = 'agy_lyrics_enabled_v3';
+  const STORAGE_SPOTIFY_SYNC = 'agy_spotify_sync_v3';
   const STORAGE_CUSTOM_GREETINGS = 'agy_custom_greetings_v3';
   const STORAGE_USER_AVATAR = 'agy_user_avatar_v3';
   const STORAGE_AGENT_AVATAR = 'agy_agent_avatar_v3';
@@ -349,6 +359,27 @@
     const taskVoiceVol = rawTaskVol !== undefined && rawTaskVol !== null && rawTaskVol !== ''
       ? Math.max(0, Math.min(100, parseInt(rawTaskVol, 10)))
       : 85;
+    const bgSoundEnabled = localStorage.getItem(STORAGE_BG_SOUND_ENABLED) !== null
+      ? localStorage.getItem(STORAGE_BG_SOUND_ENABLED) !== 'false'
+      : (init.bgSoundEnabled !== undefined ? init.bgSoundEnabled : true);
+    const lyricsEnabled = localStorage.getItem(STORAGE_LYRICS_ENABLED) !== null
+      ? localStorage.getItem(STORAGE_LYRICS_ENABLED) !== 'false'
+      : (init.lyricsEnabled !== undefined ? init.lyricsEnabled : true);
+    const spotifySync = localStorage.getItem(STORAGE_SPOTIFY_SYNC) !== null
+      ? localStorage.getItem(STORAGE_SPOTIFY_SYNC) !== 'false'
+      : (init.spotifySync !== undefined ? init.spotifySync : true);
+    const rawBgVol = localStorage.getItem(STORAGE_BG_SOUND_VOL) ?? init.bgSoundVol;
+    const bgSoundVol = rawBgVol !== undefined && rawBgVol !== null && rawBgVol !== ''
+      ? Math.max(0, Math.min(100, parseInt(rawBgVol, 10)))
+      : 40;
+    let themeSounds = {};
+    try {
+      const rawMap = localStorage.getItem(STORAGE_THEME_SOUNDS);
+      const parsedMap = rawMap ? JSON.parse(rawMap) : (init.themeSounds || {});
+      if (parsedMap && typeof parsedMap === 'object' && !Array.isArray(parsedMap)) {
+        themeSounds = parsedMap;
+      }
+    } catch (e) {}
     const customGreetings = readCustomGreetings(init);
     const userAvatar = localStorage.getItem(STORAGE_USER_AVATAR) ?? init.userAvatar ?? '';
     const agentAvatar = localStorage.getItem(STORAGE_AGENT_AVATAR) ?? init.agentAvatar ?? '';
@@ -373,7 +404,7 @@
     const cached = {
       themeEnabled, themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
       customWp, customVideo, savedImages, savedVideos,
-      taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
+      taskVoices, taskVoiceEnabled, taskVoiceVol, bgSoundEnabled, bgSoundVol, themeSounds, lyricsEnabled, spotifySync, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
       bootIntro, sketchReveal, tawaGreeting
     };
@@ -912,7 +943,10 @@
           imgEl.src = wpImageUrl;
         }
       }
-      if (!window.__AGY_REVEAL_DONE_ONCE__ && (!st.bootIntro || window.__AGY_BOOT_FINISHED__)) {
+      if (mainTheme && mainTheme.spotifyAmbient) {
+        layer.classList.remove('agy-bg-hidden');
+        if (imgEl) imgEl.style.display = 'none';
+      } else if (!window.__AGY_REVEAL_DONE_ONCE__ && (!st.bootIntro || window.__AGY_BOOT_FINISHED__)) {
         scheduleRevealWhenReady(false);
       } else if (!window.__AGY_REVEAL_RAF__) {
         layer.classList.add('agy-bg-hidden');
@@ -1052,6 +1086,21 @@
       if (overrides.taskVoiceVol !== undefined) {
         localStorage.setItem(STORAGE_TASK_VOICE_VOL, String(st.taskVoiceVol));
       }
+      if (overrides.bgSoundEnabled !== undefined) {
+        localStorage.setItem(STORAGE_BG_SOUND_ENABLED, String(st.bgSoundEnabled));
+      }
+      if (overrides.bgSoundVol !== undefined) {
+        localStorage.setItem(STORAGE_BG_SOUND_VOL, String(st.bgSoundVol));
+      }
+      if (overrides.themeSounds !== undefined) {
+        localStorage.setItem(STORAGE_THEME_SOUNDS, JSON.stringify(st.themeSounds || {}));
+      }
+      if (overrides.lyricsEnabled !== undefined) {
+        localStorage.setItem(STORAGE_LYRICS_ENABLED, String(st.lyricsEnabled));
+      }
+      if (overrides.spotifySync !== undefined) {
+        localStorage.setItem(STORAGE_SPOTIFY_SYNC, String(st.spotifySync));
+      }
       if (overrides.customGreetings !== undefined) {
         localStorage.setItem(STORAGE_CUSTOM_GREETINGS, JSON.stringify(st.customGreetings));
       }
@@ -1101,7 +1150,9 @@
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
     const wpUrl = toShortBlobUrl(resolveMediaUrl(st.customWp || mainTheme.wallpaper || ''));
     const wpVideoUrl = resolveMediaUrl(st.customVideo || mainTheme.wallpaperVideo || '');
-    const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
+    const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl && !mainTheme.spotifyAmbient);
+    syncThemeBgAudio(st, mainTheme);
+    syncLyricsOverlay(st, mainTheme);
 
     let styleEl = document.getElementById('antigravity-custom-theme-active');
     if (!styleEl) {
@@ -1618,6 +1669,232 @@
       }
     `;
 
+    const appleHigGrainUrl = mainTheme.appleHig ? sanitizeCssUrl(resolveMediaUrl('assets/apple-hig-grain.svg')) : '';
+    const appleHigVinylUrl = (mainTheme.appleHig && st.inputStyle !== 'minimal') ? sanitizeCssUrl(resolveMediaUrl('assets/apple-hig-composer-vinyl.svg')) : '';
+    const appleHigWaveUrl = mainTheme.appleHig ? sanitizeCssUrl(resolveMediaUrl('assets/apple-hig-empty-wave.svg')) : '';
+    const appleHigCss = mainTheme.appleHig ? `
+      .agy-shell {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif !important;
+        -webkit-font-smoothing: antialiased !important;
+      }
+      .agy-shell ::-webkit-scrollbar {
+        width: 6px !important;
+        height: 6px !important;
+      }
+      .agy-shell ::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+      .agy-shell ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.18) !important;
+        border-radius: 9999px !important;
+      }
+      .agy-shell ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.34) !important;
+      }
+      ${appleHigGrainUrl ? `
+      #agy-live-bg-layer::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background-image: url("${appleHigGrainUrl}");
+        background-repeat: repeat;
+        background-size: 140px 140px;
+        opacity: 0.72;
+      }
+      ` : ''}
+      .agy-shell aside,
+      .agy-shell [data-sidebar="true"],
+      .agy-shell .bg-sidebar {
+        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.20) !important;
+      }
+      .agy-shell .bg-sidebar a,
+      .agy-shell .bg-sidebar span,
+      .agy-shell .bg-sidebar button {
+        text-shadow: none !important;
+      }
+      .agy-shell .bg-sidebar a,
+      .agy-shell .bg-sidebar [class*="group/headerbtn"] {
+        border-radius: 9px !important;
+        transition: background-color 0.18s cubic-bezier(0.32, 0.72, 0, 1), color 0.18s ease !important;
+      }
+      .agy-shell .bg-sidebar a[aria-current="page"],
+      .agy-shell .bg-sidebar [data-active="true"] {
+        background: rgba(255, 255, 255, 0.12) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+      }
+      .agy-button-custom.border.border-border {
+        border-radius: 10px !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+        transition: background-color 0.18s ease, transform 0.18s cubic-bezier(0.32, 0.72, 0, 1) !important;
+      }
+      .agy-button-custom.border.border-border:hover {
+        background: rgba(255, 255, 255, 0.14) !important;
+      }
+      .agy-button-custom.border.border-border:active {
+        transform: scale(0.98) !important;
+      }
+      .agy-shell [class*="@container/titlebar"] {
+        background: rgba(11, 11, 16, 0.44) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+      }
+      .agy-shell [class*="@container/titlebar"] [data-testid="breadcrumb-segment"],
+      .agy-shell [class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] button,
+      .agy-shell [class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] span {
+        text-shadow: none !important;
+        letter-spacing: -0.012em !important;
+      }
+      .agy-shell [class*="@container/titlebar"] button {
+        border-radius: 8px !important;
+        transition: background-color 0.18s ease, transform 0.16s cubic-bezier(0.32, 0.72, 0, 1) !important;
+      }
+      .agy-shell [class*="@container/titlebar"] button:hover {
+        background: rgba(255, 255, 255, 0.10) !important;
+      }
+      .agy-shell [class*="@container/titlebar"] button:active {
+        transform: scale(0.95) !important;
+      }
+      .agy-user-bubble-frame {
+        padding: 0 !important;
+        background: transparent !important;
+        border-radius: 18px 18px 6px 18px !important;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24) !important;
+      }
+      .agy-user-bubble-frame::after {
+        display: none !important;
+      }
+      .agy-user-bubble {
+        background: linear-gradient(180deg, rgba(32, 33, 41, 0.86) 0%, rgba(20, 21, 27, 0.90) 100%) !important;
+        border-radius: 18px 18px 6px 18px !important;
+        padding: 10px 16px !important;
+        border: 1px solid rgba(255, 255, 255, 0.11) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+        letter-spacing: -0.008em !important;
+        line-height: 1.52 !important;
+      }
+      .agy-shell [data-testid="agent-response"] {
+        background: rgba(14, 14, 19, 0.62) !important;
+        border: 1px solid rgba(255, 255, 255, 0.07) !important;
+        border-radius: 16px !important;
+        padding: 15px 19px !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 16px rgba(0, 0, 0, 0.18) !important;
+        line-height: 1.60 !important;
+      }
+      .agy-shell [data-testid="agent-response"] pre {
+        background: rgba(8, 8, 12, 0.72) !important;
+        border: 1px solid rgba(255, 255, 255, 0.07) !important;
+        border-radius: 12px !important;
+      }
+      .agy-shell [data-testid="agent-response"] code:not(pre code) {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(255, 255, 255, 0.07) !important;
+        border-radius: 6px !important;
+        padding: 1px 5px !important;
+      }
+      .agy-shell [data-main-content-body="true"] h1,
+      .agy-shell [data-main-content-body="true"] h2 {
+        text-shadow: none !important;
+        letter-spacing: -0.02em !important;
+      }
+      .surface-composer {
+        padding: 0 !important;
+        background: transparent !important;
+        border-radius: 18px !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34) !important;
+        overflow: visible !important;
+      }
+      ${appleHigVinylUrl ? `
+      .surface-composer::before {
+        content: "";
+        display: block !important;
+        position: absolute;
+        top: -20px;
+        right: 18px;
+        width: 48px;
+        height: 29px;
+        background-image: url("${appleHigVinylUrl}");
+        background-size: contain;
+        background-position: bottom right;
+        background-repeat: no-repeat;
+        pointer-events: none;
+        z-index: 6;
+        opacity: 0.90;
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      }
+      .surface-composer:focus-within::before {
+        transform: translateY(-3px);
+        opacity: 1;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .surface-composer::before,
+        .surface-composer:focus-within::before {
+          transition: none;
+          transform: none;
+        }
+      }
+      ` : ''}
+      .surface-composer-card {
+        background: rgba(15, 15, 20, 0.84) !important;
+        border-radius: 18px !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+        transition: border-color 0.20s ease, box-shadow 0.20s ease !important;
+      }
+      .surface-composer:focus-within .surface-composer-card {
+        border-color: rgba(255, 255, 255, 0.28) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 0 0 2px rgba(255, 255, 255, 0.06) !important;
+      }
+      .surface-composer [data-testid="project-selector-trigger"],
+      .surface-composer [data-testid="branch-pill-trigger"],
+      .surface-composer [aria-label="Select Environment"],
+      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button,
+      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"] {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+      }
+      .surface-composer [data-testid="project-selector-trigger"]:hover,
+      .surface-composer [data-testid="branch-pill-trigger"]:hover,
+      .surface-composer [aria-label="Select Environment"]:hover,
+      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button:hover,
+      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"]:hover {
+        background: rgba(255, 255, 255, 0.14) !important;
+        border-color: rgba(255, 255, 255, 0.18) !important;
+      }
+      .agy-shell [role="menu"],
+      .agy-shell [role="listbox"],
+      .agy-shell [data-radix-popper-content-wrapper] > div {
+        border-radius: 14px !important;
+        border: 1px solid rgba(255, 255, 255, 0.11) !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+      }
+      .settings-modal-container,
+      #agy-custom-theme-modal-dialog {
+        border-radius: 20px !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      }
+      ${appleHigWaveUrl ? `
+      .agy-shell [data-agy-greeting]::before {
+        content: "";
+        display: block;
+        width: min(300px, 72vw);
+        height: 40px;
+        margin: 0 auto 12px;
+        background-image: url("${appleHigWaveUrl}");
+        background-size: contain;
+        background-position: center;
+        background-repeat: no-repeat;
+        pointer-events: none;
+        opacity: 0.85;
+      }
+      ` : ''}
+    ` : '';
+
     styleEl.textContent = `
       ${wpCss}
 
@@ -1755,6 +2032,7 @@
 
       ${bubbleStickerCss}
       ${inputStickerCss}
+      ${appleHigCss}
 
       @media (max-width: 640px) {
         .agy-user-bubble-frame::before,
@@ -1814,15 +2092,40 @@
       }
       .agy-shell [data-agy-greeting]::after {
         content: attr(data-agy-greeting);
+      ${mainTheme.spotifyAmbient ? `
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.028em !important;
+        font-size: clamp(28px, 3vw, 40px) !important;
+        line-height: 1.18 !important;
+        color: #f5f5f7 !important;
+        text-shadow: 0 2px 16px rgba(0, 0, 0, 0.30) !important;
+      ` : String(st.themeName || '').toLowerCase().includes('randy') ? `
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.04em !important;
+        text-transform: uppercase !important;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75) !important;
+        font-size: clamp(22px, 2.15vw, 29px) !important;
+        line-height: 1.44 !important;
+        color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
+      ` : String(st.themeName || '').toLowerCase().includes('venom') ? `
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Impact', 'Arial Narrow', sans-serif !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.28em !important;
+        text-transform: uppercase !important;
+        text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 0 24px rgba(185, 28, 28, 0.35) !important;
+        font-size: clamp(22px, 2.15vw, 29px) !important;
+        line-height: 1.44 !important;
+        color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
+      ` : `
         font-family: 'AgyTawaMali', 'Mali', 'Segoe Print', 'Comic Sans MS', cursive !important;
         font-size: clamp(22px, 2.15vw, 29px) !important;
         line-height: 1.44 !important;
-        font-weight: 500 !important;
         color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
-        text-shadow: ${isLight ? '0 1px 2px rgba(255, 255, 255, 0.55)' : '0 2px 15px rgba(0, 0, 0, 0.85), 0 1px 4px rgba(0, 0, 0, 0.65)'} !important;
+      `}
         display: block !important;
         text-align: center !important;
-        letter-spacing: 0.01em !important;
         max-width: 820px;
         margin: 0 auto;
         white-space: normal !important;
@@ -1905,11 +2208,380 @@
     });
   }
 
+  function stopThemeBgAudio() {
+    const audio = window.__AGY_BG_AUDIO__;
+    if (audio) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch (e) {}
+      delete audio.dataset.src;
+    }
+    if (window.__AGY_LYRICS_TIMER__) {
+      clearInterval(window.__AGY_LYRICS_TIMER__);
+      window.__AGY_LYRICS_TIMER__ = null;
+    }
+    const lyrEl = document.getElementById('agy-live-lyrics');
+    if (lyrEl) {
+      lyrEl.style.opacity = '0';
+      delete lyrEl.dataset.idx;
+      delete lyrEl.dataset.theme;
+    }
+    if (window.__AGY_BG_AUDIO_UNLOCK__) {
+      window.removeEventListener('pointerdown', window.__AGY_BG_AUDIO_UNLOCK__, true);
+      window.removeEventListener('keydown', window.__AGY_BG_AUDIO_UNLOCK__, true);
+      window.__AGY_BG_AUDIO_UNLOCK__ = null;
+    }
+  }
+
+  function parseLrcToPairs(lrcText) {
+    const out = [];
+    String(lrcText || '').split(/\r?\n/).forEach((line) => {
+      const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
+      if (m && m[3].trim()) {
+        out.push([parseInt(m[1], 10) * 60 + parseFloat(m[2]), m[3].trim()]);
+      }
+    });
+    return out;
+  }
+
+  function startSpotifyPoller(st) {
+    if (window.__AGY_SPOTIFY_POLL__) {
+      clearInterval(window.__AGY_SPOTIFY_POLL__);
+      window.__AGY_SPOTIFY_POLL__ = null;
+    }
+    window.__AGY_SPOTIFY_STATE__ = window.__AGY_SPOTIFY_STATE__ || { playing: false, track: '', artist: '', position: 0, fetchedAt: 0, lyrics: [], cache: {} };
+    if (!st || !st.themeEnabled || !st.lyricsEnabled || !st.spotifySync) {
+      window.__AGY_SPOTIFY_STATE__.playing = false;
+      return;
+    }
+    const base = (typeof window !== 'undefined' && window.__AGY_MEDIA_BASE_URL__)
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (!base) return;
+    const poll = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(`${base}/spotify_now`, { cache: 'no-store' });
+        const data = await res.json();
+        const sp = window.__AGY_SPOTIFY_STATE__;
+        sp.playing = Boolean(data && data.playing);
+        sp.position = Number(data && data.position) || 0;
+        sp.fetchedAt = Date.now();
+        if (sp.playing && data.track) {
+          const bgAudio = window.__AGY_BG_AUDIO__;
+          if (bgAudio && !bgAudio.paused) {
+            try { bgAudio.pause(); } catch (e) {}
+          }
+          const key = `${data.artist || ''}::${data.track}`;
+          if (sp.key !== key) {
+            sp.key = key;
+            sp.track = data.track;
+            sp.artist = data.artist || '';
+            if (sp.cache[key]) {
+              sp.lyrics = sp.cache[key];
+            } else {
+              sp.lyrics = [];
+              const lRes = await fetch(`${base}/spotify_lyrics?track=${encodeURIComponent(sp.track)}&artist=${encodeURIComponent(sp.artist)}`, { cache: 'no-store' });
+              const lData = await lRes.json();
+              const parsed = parseLrcToPairs(lData && lData.syncedLyrics);
+              sp.cache[key] = parsed;
+              if (sp.key === key) sp.lyrics = parsed;
+            }
+          }
+        }
+      } catch (e) {}
+    };
+    poll();
+    window.__AGY_SPOTIFY_POLL__ = setInterval(poll, 1600);
+  }
+
+  function syncLyricsOverlay(st, mainTheme) {
+    if (st && st.themeEnabled && mainTheme && mainTheme.spotifyAmbient) {
+      if (window.__AGY_SPOTIFY_POLL__) {
+        clearInterval(window.__AGY_SPOTIFY_POLL__);
+        window.__AGY_SPOTIFY_POLL__ = null;
+      }
+      if (window.__AGY_LYRICS_TIMER__) {
+        clearInterval(window.__AGY_LYRICS_TIMER__);
+        window.__AGY_LYRICS_TIMER__ = null;
+      }
+      const oldLyr = document.getElementById('agy-live-lyrics');
+      if (oldLyr) oldLyr.style.opacity = '0';
+      if (window.__AGY_KARAOKE__ && typeof window.__AGY_KARAOKE__.sync === 'function') {
+        window.__AGY_KARAOKE__.sync();
+      } else {
+        loadLazyModule('karaoke')
+          .then(() => {
+            if (window.__AGY_KARAOKE__ && typeof window.__AGY_KARAOKE__.sync === 'function') {
+              const cur = getState();
+              const th = THEMES[cur.themeName];
+              if (cur.themeEnabled && th && th.spotifyAmbient) {
+                window.__AGY_KARAOKE__.sync();
+              }
+            }
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+    if (window.__AGY_KARAOKE__ && typeof window.__AGY_KARAOKE__.teardown === 'function') {
+      window.__AGY_KARAOKE__.teardown();
+    }
+    startSpotifyPoller(st);
+    let el = document.getElementById('agy-live-lyrics');
+    const themeLyrics = (mainTheme && Array.isArray(mainTheme.bgLyrics)) ? mainTheme.bgLyrics : [];
+    const hasSpotify = Boolean(st && st.spotifySync);
+    if (!st || !st.themeEnabled || !st.lyricsEnabled || (!hasSpotify && (!st.bgSoundEnabled || !themeLyrics.length))) {
+      if (window.__AGY_LYRICS_TIMER__) {
+        clearInterval(window.__AGY_LYRICS_TIMER__);
+        window.__AGY_LYRICS_TIMER__ = null;
+      }
+      if (el) el.style.opacity = '0';
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'agy-live-lyrics';
+      document.body.appendChild(el);
+    }
+    const igStyleEl = document.getElementById('agy-ig-lyrics-style') || (() => {
+      const s = document.createElement('style');
+      s.id = 'agy-ig-lyrics-style';
+      document.head.appendChild(s);
+      return s;
+    })();
+    igStyleEl.textContent = `
+      @keyframes agyAppleActive {
+        0% { opacity: 0.38; transform: translateY(18px) scale(0.93); filter: blur(2px); }
+        100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
+      }
+      @keyframes agyApplePrev {
+        0% { opacity: 0.85; transform: translateY(14px) scale(1.06); filter: blur(0px); }
+        100% { opacity: 0.38; transform: translateY(0) scale(1); filter: blur(1.2px); }
+      }
+      @keyframes agyAppleNext {
+        0% { opacity: 0.2; transform: translateY(14px); filter: blur(2px); }
+        100% { opacity: 0.48; transform: translateY(0); filter: blur(0.8px); }
+      }
+    `;
+    el.style.cssText = 'position:fixed;top:56px;right:32px;bottom:auto;max-width:460px;z-index:5;pointer-events:none;text-align:right;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;transition:opacity 0.45s cubic-bezier(0.22,1,0.36,1);opacity:' + (el.style.opacity || '0') + ';';
+    const renderLine = () => {
+      if (document.hidden) return;
+      const sp = window.__AGY_SPOTIFY_STATE__;
+      let lyrics = themeLyrics;
+      let t = 0;
+      let sourceKey = st.themeName;
+      if (st.spotifySync && sp && sp.playing && sp.lyrics && sp.lyrics.length) {
+        lyrics = sp.lyrics;
+        t = sp.position + ((Date.now() - sp.fetchedAt) / 1000);
+        sourceKey = sp.key || 'spotify';
+      } else {
+        const audio = window.__AGY_BG_AUDIO__;
+        if (!audio || audio.paused || !themeLyrics.length) {
+          el.style.opacity = '0';
+          return;
+        }
+        t = audio.currentTime || 0;
+      }
+      let idx = -1;
+      for (let i = 0; i < lyrics.length; i++) {
+        if (t >= lyrics[i][0]) idx = i;
+        else break;
+      }
+      if (idx < 0) {
+        el.style.opacity = '0';
+        return;
+      }
+      const prevText = (idx > 0) ? lyrics[idx - 1][1] : '';
+      const curText = lyrics[idx][1];
+      const nextText = (idx + 1 < lyrics.length) ? lyrics[idx + 1][1] : '';
+      const next2Text = (idx + 2 < lyrics.length) ? lyrics[idx + 2][1] : '';
+      const cacheKey = `${sourceKey}::${idx}`;
+      if (el.dataset.idx !== cacheKey) {
+        el.dataset.idx = cacheKey;
+        el.innerHTML =
+          (prevText ? `<div style="font-size:21px;font-weight:600;color:rgba(255,255,255,0.38);text-shadow:0 2px 12px rgba(0,0,0,0.65);line-height:1.22;margin-bottom:10px;transform-origin:right center;animation:agyApplePrev 0.55s cubic-bezier(0.22,1,0.36,1) both;">${escapeHtml(prevText)}</div>` : '') +
+          `<div style="font-size:36px;font-weight:800;color:#ffffff;text-shadow:0 0 24px rgba(255,255,255,0.20),0 4px 20px rgba(0,0,0,0.88),0 2px 6px rgba(0,0,0,0.75);letter-spacing:-0.025em;line-height:1.12;transform-origin:right center;animation:agyAppleActive 0.55s cubic-bezier(0.22,1,0.36,1) both;">${escapeHtml(curText)}</div>` +
+          (nextText ? `<div style="font-size:22px;font-weight:600;color:rgba(255,255,255,0.48);text-shadow:0 2px 12px rgba(0,0,0,0.65);line-height:1.22;margin-top:12px;transform-origin:right center;animation:agyAppleNext 0.55s cubic-bezier(0.22,1,0.36,1) both;">${escapeHtml(nextText)}</div>` : '') +
+          (next2Text ? `<div style="font-size:18px;font-weight:500;color:rgba(255,255,255,0.22);filter:blur(1.5px);text-shadow:0 2px 10px rgba(0,0,0,0.6);line-height:1.22;margin-top:6px;">${escapeHtml(next2Text)}</div>` : '');
+      }
+      el.style.opacity = '1';
+    };
+    if (window.__AGY_LYRICS_TIMER__) clearInterval(window.__AGY_LYRICS_TIMER__);
+    window.__AGY_LYRICS_TIMER__ = setInterval(renderLine, 180);
+    renderLine();
+    syncAudioDock(st, mainTheme);
+  }
+
+  function syncAudioDock(st, mainTheme) {
+    let dock = document.getElementById('agy-audio-dock');
+    if (!st || !st.themeEnabled) {
+      if (dock) dock.remove();
+      return;
+    }
+    const base = (typeof window !== 'undefined' && window.__AGY_MEDIA_BASE_URL__)
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'agy-audio-dock';
+      dock.style.cssText = 'position:fixed;right:20px;bottom:18px;z-index:45;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
+      document.body.appendChild(dock);
+    }
+    const sp = window.__AGY_SPOTIFY_STATE__ || {};
+    const isSp = Boolean(st.spotifySync && sp.playing && sp.track);
+    const label = isSp
+      ? `${sp.track}${sp.artist ? ' · ' + sp.artist : ''}`
+      : (st.bgSoundEnabled ? (mainTheme.bgAudioName || 'Theme Audio') : 'Audio Off');
+    const popOpen = dock.dataset.open === '1';
+    const curSel = ((st.themeSounds || {})[st.themeName]) || '__theme__';
+    const soundOpts = [
+      `<option value="__theme__" ${curSel === '__theme__' ? 'selected' : ''}>Theme Default (${escapeHtml(mainTheme.bgAudioName || 'None')})</option>`,
+      `<option value="__none__" ${curSel === '__none__' ? 'selected' : ''}>Mute / No Sound</option>`,
+      ...Object.entries(THEMES).filter(([, t]) => t && t.bgAudio).map(([k, t]) =>
+        `<option value="${escapeHtml(t.bgAudio)}" ${curSel === t.bgAudio ? 'selected' : ''}>${escapeHtml(k)} · ${escapeHtml(t.bgAudioName || 'Audio')}</option>`
+      ),
+      ...(st.taskVoices || []).map((v) =>
+        `<option value="${escapeHtml(v.url)}" ${curSel === v.url ? 'selected' : ''}>Audio: ${escapeHtml(v.name || v.url.split('/').pop())}</option>`
+      )
+    ].join('');
+
+    const dockPrevSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="2.4" height="14" rx="1.2"/><path d="M19 5.8v12.4a1 1 0 0 1-1.56.83l-9.2-6.2a1 1 0 0 1 0-1.66l9.2-6.2A1 1 0 0 1 19 5.8z"/></svg>';
+    const dockNextSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="17.6" y="5" width="2.4" height="14" rx="1.2"/><path d="M5 5.8v12.4a1 1 0 0 0 1.56.83l9.2-6.2a1 1 0 0 0 0-1.66l-9.2-6.2A1 1 0 0 0 5 5.8z"/></svg>';
+    const dockPlaySvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.06-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"/></svg>';
+    const dockPauseSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>';
+    const dockMusicSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+    const dockPlaying = Boolean(isSp || (window.__AGY_BG_AUDIO__ && !window.__AGY_BG_AUDIO__.paused));
+
+    dock.innerHTML = `
+      <div id="agy-audio-popover" style="display:${popOpen ? 'flex' : 'none'};flex-direction:column;gap:10px;width:270px;padding:12px 14px;border-radius:12px;background:rgba(14,14,18,0.95);border:1px solid rgba(255,255,255,0.10);box-shadow:0 12px 32px rgba(0,0,0,0.55);color:#e4e4e7;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:600;color:#f4f4f5;">Audio &amp; Lyrics</span>
+          <span style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:${isSp ? '#4ade80' : '#a1a1aa'};">${isSp ? '<span style="width:6px;height:6px;border-radius:50%;background:#4ade80;display:inline-block;"></span>Spotify Live' : 'Local Audio'}</span>
+        </div>
+        ${THEMES['Spotify Ambient Karaoke'] ? `<button id="agy-dock-spotify-theme" type="button" style="width:100%;padding:7px 10px;border-radius:8px;background:rgba(29,185,84,0.18);border:1px solid rgba(29,185,84,0.42);color:#dcfce7;font-size:11.5px;font-weight:700;cursor:pointer;text-align:center;">Spotify Ambient Karaoke</button>` : ''}
+        <select id="agy-dock-sound-sel" aria-label="Theme audio track" style="width:100%;background:rgba(255,255,255,0.06);color:#f4f4f5;border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:6px 8px;font-size:11.5px;cursor:pointer;">${soundOpts}</select>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;color:#a1a1aa;">Vol</span>
+          <input id="agy-dock-vol" type="range" min="0" max="100" value="${st.bgSoundVol ?? 40}" aria-label="Theme audio volume" style="flex:1;cursor:pointer;accent-color:${mainTheme.primary};height:4px;" />
+          <span id="agy-dock-vol-val" style="min-width:30px;text-align:right;font-size:11px;color:#d4d4d8;">${st.bgSoundVol ?? 40}%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input id="agy-dock-bgm" type="checkbox" ${st.bgSoundEnabled ? 'checked' : ''} style="accent-color:${mainTheme.primary};cursor:pointer;" />BGM</label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input id="agy-dock-lyr" type="checkbox" ${st.lyricsEnabled !== false ? 'checked' : ''} style="accent-color:${mainTheme.primary};cursor:pointer;" />Lyrics</label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input id="agy-dock-sp" type="checkbox" ${st.spotifySync !== false ? 'checked' : ''} style="accent-color:${mainTheme.primary};cursor:pointer;" />Spotify</label>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;padding:5px 8px 5px 8px;border-radius:999px;background:rgba(14,14,18,0.88);border:1px solid rgba(255,255,255,0.10);box-shadow:0 6px 20px rgba(0,0,0,0.45);color:#f4f4f5;">
+        <button id="agy-dock-prev" type="button" title="Previous track" aria-label="Previous track" style="background:none;border:none;color:#a1a1aa;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:4px;">${dockPrevSvg}</button>
+        <button id="agy-dock-play" type="button" title="Play or pause" aria-label="Play or pause" style="background:none;border:none;color:#f4f4f5;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:4px;">${dockPlaying ? dockPauseSvg : dockPlaySvg}</button>
+        <button id="agy-dock-next" type="button" title="Next track" aria-label="Next track" style="background:none;border:none;color:#a1a1aa;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:4px;">${dockNextSvg}</button>
+        <button id="agy-dock-toggle" type="button" title="Audio and lyrics settings" aria-label="Audio and lyrics settings" aria-expanded="${popOpen ? 'true' : 'false'}" style="background:none;border:none;color:#e4e4e7;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;max-width:170px;padding:2px 6px;border-left:1px solid rgba(255,255,255,0.10);">${dockMusicSvg}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(label)}</span></button>
+      </div>
+    `;
+
+    const sendSp = (act) => { if (base) fetch(`${base}/spotify_cmd?action=${act}`, { method: 'POST' }).catch(() => {}); };
+    dock.querySelector('#agy-dock-prev')?.addEventListener('click', () => sendSp('prev'));
+    dock.querySelector('#agy-dock-next')?.addEventListener('click', () => sendSp('next'));
+    dock.querySelector('#agy-dock-play')?.addEventListener('click', () => {
+      if (st.spotifySync && sp.playing) {
+        sendSp('playpause');
+      } else if (st.spotifySync && base) {
+        sendSp('playpause');
+      } else {
+        applyTheme({ bgSoundEnabled: !getState().bgSoundEnabled });
+      }
+    });
+    dock.querySelector('#agy-dock-spotify-theme')?.addEventListener('click', () => {
+      dock.dataset.open = '0';
+      applyTheme({ themeName: 'Spotify Ambient Karaoke', bubbleName: 'Spotify Ambient Karaoke' });
+    });
+    dock.querySelector('#agy-dock-toggle')?.addEventListener('click', () => {
+      dock.dataset.open = dock.dataset.open === '1' ? '0' : '1';
+      syncAudioDock(getState(), THEMES[getState().themeName] || mainTheme);
+    });
+    dock.querySelector('#agy-dock-sound-sel')?.addEventListener('change', (e) => {
+      const cur = getState();
+      applyTheme({ themeSounds: { ...(cur.themeSounds || {}), [cur.themeName]: e.target.value } });
+    });
+    dock.querySelector('#agy-dock-vol')?.addEventListener('input', (e) => {
+      const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+      const lbl = dock.querySelector('#agy-dock-vol-val');
+      if (lbl) lbl.textContent = v + '%';
+      applyTheme({ bgSoundVol: v }, { debounceSave: true });
+    });
+    dock.querySelector('#agy-dock-bgm')?.addEventListener('change', (e) => applyTheme({ bgSoundEnabled: Boolean(e.target.checked) }));
+    dock.querySelector('#agy-dock-lyr')?.addEventListener('change', (e) => applyTheme({ lyricsEnabled: Boolean(e.target.checked) }));
+    dock.querySelector('#agy-dock-sp')?.addEventListener('change', (e) => applyTheme({ spotifySync: Boolean(e.target.checked) }));
+  }
+
+  function syncThemeBgAudio(st, mainTheme) {
+    if (!st || !st.themeEnabled || !st.bgSoundEnabled) {
+      stopThemeBgAudio();
+      return;
+    }
+    const map = (st.themeSounds && typeof st.themeSounds === 'object') ? st.themeSounds : {};
+    const selected = String(map[st.themeName] || '').trim();
+    if (selected === '__none__') {
+      stopThemeBgAudio();
+      return;
+    }
+    const rawUrl = (selected && selected !== '__theme__') ? selected : (mainTheme && mainTheme.bgAudio ? mainTheme.bgAudio : '');
+    const targetUrl = resolveMediaUrl(rawUrl);
+    if (!targetUrl) {
+      stopThemeBgAudio();
+      return;
+    }
+    let audio = window.__AGY_BG_AUDIO__;
+    if (!audio) {
+      audio = new Audio();
+      audio.loop = true;
+      audio.preload = 'auto';
+      window.__AGY_BG_AUDIO__ = audio;
+    }
+    audio.volume = Math.max(0, Math.min(1, (Number(st.bgSoundVol ?? 40) || 0) / 100));
+    if (audio.dataset.src !== targetUrl) {
+      audio.dataset.src = targetUrl;
+      audio.src = targetUrl;
+      audio.currentTime = 0;
+    }
+    const tryPlay = () => {
+      if (!window.__AGY_BG_AUDIO__ || window.__AGY_BG_AUDIO__.dataset.src !== targetUrl) return;
+      audio.play().catch(() => {
+        if (!window.__AGY_BG_AUDIO_UNLOCK__) {
+          const unlock = () => {
+            window.removeEventListener('pointerdown', unlock, true);
+            window.removeEventListener('keydown', unlock, true);
+            window.__AGY_BG_AUDIO_UNLOCK__ = null;
+            if (window.__AGY_BG_AUDIO__ && window.__AGY_BG_AUDIO__.dataset.src) {
+              window.__AGY_BG_AUDIO__.play().catch(() => {});
+            }
+          };
+          window.__AGY_BG_AUDIO_UNLOCK__ = unlock;
+          window.addEventListener('pointerdown', unlock, true);
+          window.addEventListener('keydown', unlock, true);
+        }
+      });
+    };
+    if (audio.paused) tryPlay();
+    syncLyricsOverlay(st, mainTheme);
+  }
+
   function cleanupThemeDom({ fullTeardown = false } = {}) {
     clearTitleBarTimers();
     clearRevealRaf();
     teardownBootOverlay();
     stopTaskAudio();
+    stopThemeBgAudio();
+    if (window.__AGY_KARAOKE__ && typeof window.__AGY_KARAOKE__.teardown === 'function') {
+      window.__AGY_KARAOKE__.teardown();
+    }
+    if (fullTeardown) {
+      document.getElementById('agy-live-lyrics')?.remove();
+      document.getElementById('agy-ig-lyrics-style')?.remove();
+      document.getElementById('agy-audio-dock')?.remove();
+    }
     if (window.__AGY_TASK_COMPLETE_TIMER__) {
       clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
       window.__AGY_TASK_COMPLETE_TIMER__ = null;
@@ -1983,8 +2655,8 @@
       if (navBtn) navBtn.remove();
       const settingsBtn = document.getElementById('agy-custom-theme-settings-btn');
       if (settingsBtn) settingsBtn.remove();
-      const modal = document.getElementById('agy-custom-theme-modal-backdrop');
-      if (modal) modal.remove();
+      document.getElementById('agy-custom-theme-modal-backdrop')?.remove();
+      document.getElementById('agy-studio-ui-style')?.remove();
     }
     document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
       el.removeAttribute('data-agy-greeting');
@@ -2067,22 +2739,27 @@
     const btn = document.createElement('button');
     btn.id = 'agy-custom-theme-sidebar-btn';
     btn.type = 'button';
-    btn.className = 'agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button @container/sidebar-button font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted';
-    btn.style.cssText = 'text-align: left;';
+    btn.className = 'agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button @container/sidebar-button font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted';
+    btn.setAttribute('aria-label', 'Open Custom Theme Studio');
+    btn.style.cssText = 'text-align: left; gap: 4px; padding-left: 5px; padding-right: 4px;';
     btn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-      <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Custom theme</span>
-      <span id="agy-sidebar-power-pill" role="switch" aria-checked="true" title="Toggle Custom Theme ON/OFF" style="font-size:10px; font-weight:700; letter-spacing:0.05em; padding:1.5px 7px; border-radius:9999px; cursor:pointer; flex-shrink:0; transition:all 0.15s ease;">ON</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18v-9h9"/></svg>
+      <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; letter-spacing:-0.015em;">Theme</span>
+      <span id="agy-sidebar-power-pill" role="switch" tabindex="0" aria-checked="true" aria-label="Toggle custom theme" title="Toggle custom theme" style="font-size:8.5px; font-weight:700; letter-spacing:0.02em; line-height:1.25; padding:1px 4px; border-radius:9999px; cursor:pointer; flex-shrink:0; transition:background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;">ON</span>
     `;
 
     row.parentNode.insertBefore(btn, row.nextSibling);
 
     const pill = btn.querySelector('#agy-sidebar-power-pill');
     if (pill) {
-      pill.addEventListener('click', (e) => {
+      const toggleTheme = (e) => {
         e.preventDefault();
         e.stopPropagation();
         applyTheme({ themeEnabled: !getState().themeEnabled });
+      };
+      pill.addEventListener('click', toggleTheme);
+      pill.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') toggleTheme(e);
       });
     }
 
@@ -2118,7 +2795,7 @@
     btn.className = 'select-none rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer text-white';
     btn.style.cssText = 'background: linear-gradient(135deg, #e08e55 0%, #b45309 100%); border: 1px solid rgba(251, 191, 36, 0.4); box-shadow: 0 2px 10px rgba(224, 142, 85, 0.3); margin-top: 8px; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 6px;';
     btn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18v-9h9"/></svg>
       <span>Open Custom Theme Studio</span>
     `;
 
@@ -2337,9 +3014,17 @@
     }
   }
 
+  function resolveGreetingPool(st) {
+    const activeTh = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    if (Array.isArray(activeTh.themeGreetings) && activeTh.themeGreetings.some(Boolean)) {
+      return activeTh.themeGreetings.filter(Boolean);
+    }
+    return Array.isArray(st.customGreetings) ? st.customGreetings.filter(Boolean) : [];
+  }
+
   function pickTawaGreeting() {
     const st = getState();
-    const pool = Array.isArray(st.customGreetings) ? st.customGreetings.filter(Boolean) : [];
+    const pool = resolveGreetingPool(st);
     if (!pool.length) return '';
     const prev = window.__AGY_LAST_GREETING__;
     const choices = pool.length > 1 ? pool.filter(s => s !== prev) : pool;
@@ -2350,7 +3035,8 @@
 
   function syncEmptyGreeting(stOverride) {
     const st = stOverride || getState();
-    const hasCustom = Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean);
+    const pool = resolveGreetingPool(st);
+    const hasCustom = pool.length > 0;
     if (!st.tawaGreeting || (!hasCustom)) {
       if (window.__AGY_GREETING_ACTIVE__) {
         window.__AGY_GREETING_ACTIVE__ = false;
@@ -2379,8 +3065,11 @@
       const txt = (el.textContent || '').trim();
       if (!txt || txt.length > 85) continue;
       if (!GREETING_RX.test(txt)) continue;
-      if (!el.hasAttribute('data-agy-greeting') || window.__AGY_GREETING_NEED_FRESH__ || el.dataset.agyGreetingOrig !== txt) {
+      const themeTag = st.themeName || '';
+      const currentGreeting = el.getAttribute('data-agy-greeting') || '';
+      if (!el.hasAttribute('data-agy-greeting') || window.__AGY_GREETING_NEED_FRESH__ || el.dataset.agyGreetingOrig !== txt || el.dataset.agyGreetingTheme !== themeTag || !pool.includes(currentGreeting)) {
         el.dataset.agyGreetingOrig = txt;
+        el.dataset.agyGreetingTheme = themeTag;
         el.setAttribute('data-agy-greeting', pickTawaGreeting());
         window.__AGY_GREETING_NEED_FRESH__ = false;
       }
@@ -2629,6 +3318,7 @@
   document.querySelectorAll('[data-agy-tbo-mounted]').forEach(el => delete el.dataset.agyTboMounted);
   const staleBackdrop = document.getElementById('agy-custom-theme-modal-backdrop');
   if (staleBackdrop) staleBackdrop.remove();
+  document.getElementById('agy-studio-ui-style')?.remove();
   const staleSidebarBtn = document.getElementById('agy-custom-theme-sidebar-btn');
   if (staleSidebarBtn) staleSidebarBtn.remove();
   const staleSettingsBtn = document.getElementById('agy-custom-theme-settings-btn');

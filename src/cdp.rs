@@ -192,9 +192,11 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             {
                 return false;
             }
-            // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
-            // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
+            // Strictly attach only to Antigravity UI (`https://127.0.0.1:`, workbench/launchpad,
+            // or `http://127.0.0.1:` whose title is Antigravity), never to user localhost dev servers.
             t.url.starts_with("https://127.0.0.1:")
+                || (t.url.starts_with("http://127.0.0.1:")
+                    && (t.title.ends_with(" - Antigravity") || t.title == "Antigravity"))
                 || t.url.contains("workbench")
                 || t.url.contains("launchpad")
         })

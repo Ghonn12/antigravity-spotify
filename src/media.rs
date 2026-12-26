@@ -956,6 +956,35 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
     let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
     let pathname = percent_decode(raw_path, false);
 
+    if method == "GET" && pathname == "/spotify_now" {
+        let val = query_spotify_now();
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if method == "GET" && pathname == "/spotify_lyrics" {
+        let val = query_lrclib_lyrics(query);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if (method == "POST" || method == "GET") && pathname == "/spotify_cmd" {
+        let val = run_spotify_cmd(query);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if method == "GET" && pathname == "/spotify_artwork" {
+        return handle_spotify_artwork(&mut stream, query);
+    }
+
+    if method == "GET" && pathname == "/spotify_search" {
+        let val = query_spotify_search(query);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if (method == "POST" || method == "GET") && pathname == "/spotify_play_search" {
+        let val = play_spotify_search(query);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
     if method == "GET" && pathname == "/user_media_list" {
         let mut val = scan_user_media(paths, md5_cache);
         if let Some(obj) = val.as_object_mut() {
@@ -995,7 +1024,7 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
             resolve_safe_subpath(&paths.user_media_dir, rel)
         } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "reveal.js") {
+            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "karaoke.js") {
                 resolve_safe_subpath(&paths.dist_dir, rel)
                     .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
             } else {
@@ -1011,6 +1040,399 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
     }
 
     send_text(&mut stream, "404 Not Found", "Not found")
+}
+
+fn query_spotify_now() -> Value {
+    #[cfg(target_os = "macos")]
+    {
+        let script = r#"if application "Spotify" is running then
+            tell application "Spotify"
+                set pstate to player state as string
+                if pstate is "playing" or pstate is "paused" then
+                    set tname to name of current track
+                    set tartist to artist of current track
+                    set talbum to album of current track
+                    set tartwork to artwork url of current track
+                    set ppos to player position
+                    set tdur to (duration of current track) / 1000
+                    set svol to sound volume
+                    set shuf to shuffling as string
+                    set rep to repeating as string
+                    return pstate & "|||" & tname & "|||" & tartist & "|||" & talbum & "|||" & tartwork & "|||" & ppos & "|||" & tdur & "|||" & svol & "|||" & shuf & "|||" & rep
+                end if
+            end tell
+        end if
+        return "stopped""#;
+        let out = std::process::Command::new("osascript")
+            .arg("-e")
+            .arg(script)
+            .output();
+        if let Ok(o) = out {
+            let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            let parts: Vec<&str> = s.split("|||").collect();
+            if parts.len() == 10 {
+                let state = parts[0];
+                let pos: f64 = parts[5].replace(',', ".").parse().unwrap_or(0.0);
+                let dur: f64 = parts[6].replace(',', ".").parse().unwrap_or(0.0);
+                let vol: i64 = parts[7].trim().parse().unwrap_or(100);
+                return serde_json::json!({
+                    "ok": true,
+                    "running": true,
+                    "playing": state == "playing",
+                    "state": state,
+                    "track": parts[1],
+                    "artist": parts[2],
+                    "album": parts[3],
+                    "artwork": parts[4],
+                    "position": pos,
+                    "duration": dur,
+                    "volume": vol,
+                    "shuffle": parts[8].trim() == "true",
+                    "repeat": parts[9].trim() == "true"
+                });
+            }
+        }
+    }
+    serde_json::json!({ "ok": true, "running": false, "playing": false })
+}
+
+fn query_lrclib_lyrics(query: &str) -> Value {
+    let mut track = String::new();
+    let mut artist = String::new();
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            let val = percent_decode(v, true);
+            if k == "track" {
+                track = val;
+            } else if k == "artist" {
+                artist = val;
+            }
+        }
+    }
+    if track.is_empty() {
+        return serde_json::json!({ "ok": false, "syncedLyrics": "", "plainLyrics": "" });
+    }
+    let out = std::process::Command::new("curl")
+        .args([
+            "-sG",
+            "--max-time",
+            "6",
+            "https://lrclib.net/api/get",
+            "--data-urlencode",
+            &format!("track_name={}", track),
+            "--data-urlencode",
+            &format!("artist_name={}", artist),
+        ])
+        .output();
+    if let Ok(o) = out {
+        if let Ok(json) = serde_json::from_slice::<Value>(&o.stdout) {
+            let synced = json.get("syncedLyrics").and_then(|v| v.as_str()).unwrap_or("");
+            let plain = json.get("plainLyrics").and_then(|v| v.as_str()).unwrap_or("");
+            if !synced.is_empty() || !plain.is_empty() {
+                return serde_json::json!({ "ok": true, "syncedLyrics": synced, "plainLyrics": plain });
+            }
+        }
+    }
+    // Fallback to LRCLIB search for remastered/live/featured variants
+    let clean_track = track.split(" - ").next().unwrap_or(&track).trim();
+    let search_q = if artist.is_empty() {
+        clean_track.to_string()
+    } else {
+        format!("{clean_track} {artist}")
+    };
+    let s_out = std::process::Command::new("curl")
+        .args([
+            "-sG",
+            "--max-time",
+            "6",
+            "https://lrclib.net/api/search",
+            "--data-urlencode",
+            &format!("q={}", search_q),
+        ])
+        .output();
+    if let Ok(o) = s_out {
+        if let Ok(Value::Array(items)) = serde_json::from_slice::<Value>(&o.stdout) {
+            // Prefer first result with syncedLyrics, else first with plainLyrics
+            if let Some(best) = items
+                .iter()
+                .find(|it| !it.get("syncedLyrics").and_then(|v| v.as_str()).unwrap_or("").is_empty())
+                .or_else(|| {
+                    items
+                        .iter()
+                        .find(|it| !it.get("plainLyrics").and_then(|v| v.as_str()).unwrap_or("").is_empty())
+                })
+            {
+                let synced = best.get("syncedLyrics").and_then(|v| v.as_str()).unwrap_or("");
+                let plain = best.get("plainLyrics").and_then(|v| v.as_str()).unwrap_or("");
+                return serde_json::json!({ "ok": true, "syncedLyrics": synced, "plainLyrics": plain });
+            }
+        }
+    }
+    serde_json::json!({ "ok": false, "syncedLyrics": "", "plainLyrics": "" })
+}
+
+fn is_allowed_spotify_artwork_url(url: &str) -> bool {
+    let u = url.trim();
+    let allowed_prefix = u.starts_with("https://i.scdn.co/image/")
+        || u.starts_with("https://image-cdn-ak.spotifycdn.com/image/")
+        || u.starts_with("https://image-cdn-fa.spotifycdn.com/image/")
+        || u.starts_with("https://mosaic.scdn.co/");
+    allowed_prefix
+        && u.len() <= 240
+        && u.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'/' | b'.' | b'-' | b'_'))
+}
+
+fn handle_spotify_artwork(stream: &mut TcpStream, query: &str) -> Result<()> {
+    static ARTWORK_CACHE: std::sync::OnceLock<Mutex<Option<(String, Vec<u8>)>>> =
+        std::sync::OnceLock::new();
+    let mut url = String::new();
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "url" {
+                url = percent_decode(v, true);
+            }
+        }
+    }
+    if !is_allowed_spotify_artwork_url(&url) {
+        return send_text(stream, "400 Bad Request", "Invalid artwork URL");
+    }
+    let cache = ARTWORK_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = cache.lock() {
+        if let Some((cached_url, bytes)) = guard.as_ref() {
+            if cached_url == &url && !bytes.is_empty() {
+                let hdr = format!(
+                    "HTTP/1.1 200 OK\r\n{}Content-Type: image/jpeg\r\nCache-Control: public, max-age=3600\r\nContent-Length: {}\r\n\r\n",
+                    cors_headers(),
+                    bytes.len()
+                );
+                stream.write_all(hdr.as_bytes())?;
+                stream.write_all(bytes)?;
+                return Ok(());
+            }
+        }
+    }
+    let out = std::process::Command::new("curl")
+        .args(["-sL", "--connect-timeout", "3", "--max-time", "6", "-A", "Mozilla/5.0", &url])
+        .output();
+    if let Ok(o) = out {
+        if o.status.success() && !o.stdout.is_empty() && o.stdout.len() < 4 * 1024 * 1024 {
+            let bytes = o.stdout;
+            if let Ok(mut guard) = cache.lock() {
+                *guard = Some((url, bytes.clone()));
+            }
+            let hdr = format!(
+                "HTTP/1.1 200 OK\r\n{}Content-Type: image/jpeg\r\nCache-Control: public, max-age=3600\r\nContent-Length: {}\r\n\r\n",
+                cors_headers(),
+                bytes.len()
+            );
+            stream.write_all(hdr.as_bytes())?;
+            stream.write_all(&bytes)?;
+            return Ok(());
+        }
+    }
+    send_text(stream, "502 Bad Gateway", "Failed to fetch artwork")
+}
+
+fn run_spotify_cmd(query: &str) -> Value {
+    let mut action = String::new();
+    let mut pos_str = String::new();
+    let mut val_str = String::new();
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            let decoded = percent_decode(v, true);
+            match k {
+                "action" => action = decoded,
+                "pos" => pos_str = decoded,
+                "val" => val_str = decoded,
+                _ => {}
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if action == "open" {
+            let _ = std::process::Command::new("open")
+                .args(["-a", "Spotify"])
+                .output();
+            return serde_json::json!({ "ok": true, "action": "open" });
+        }
+        let script: Option<String> = match action.as_str() {
+            "playpause" => Some("tell application \"Spotify\" to playpause".into()),
+            "next" => Some("tell application \"Spotify\" to next track".into()),
+            "prev" => Some("tell application \"Spotify\" to previous track".into()),
+            "shuffle" => Some("tell application \"Spotify\" to set shuffling to (not shuffling)".into()),
+            "repeat" => Some("tell application \"Spotify\" to set repeating to (not repeating)".into()),
+            "seek" => {
+                if let Ok(p) = pos_str.trim().parse::<f64>() {
+                    if p.is_finite() && p >= 0.0 && p <= 86400.0 {
+                        Some(format!("tell application \"Spotify\" to set player position to {:.2}", p))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            "volume" => {
+                if let Ok(v) = val_str.trim().parse::<i64>() {
+                    let clamped = v.clamp(0, 100);
+                    Some(format!("tell application \"Spotify\" to set sound volume to {}", clamped))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        if let Some(sc) = script {
+            let _ = std::process::Command::new("osascript")
+                .arg("-e")
+                .arg(&sc)
+                .output();
+            return serde_json::json!({ "ok": true, "action": action });
+        }
+    }
+    serde_json::json!({ "ok": false })
+}
+
+fn query_spotify_search(query: &str) -> Value {
+    let mut term = String::new();
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "q" {
+                term = percent_decode(v, true);
+            }
+        }
+    }
+    let trimmed = term.trim();
+    if trimmed.is_empty() {
+        return serde_json::json!({ "ok": true, "results": [] });
+    }
+    let out = std::process::Command::new("curl")
+        .args([
+            "-sG",
+            "--max-time",
+            "6",
+            "https://itunes.apple.com/search",
+            "--data-urlencode",
+            &format!("term={trimmed}"),
+            "--data-urlencode",
+            "media=music",
+            "--data-urlencode",
+            "entity=song",
+            "--data-urlencode",
+            "limit=8",
+        ])
+        .output();
+    if let Ok(o) = out {
+        if let Ok(json) = serde_json::from_slice::<Value>(&o.stdout) {
+            if let Some(arr) = json.get("results").and_then(|v| v.as_array()) {
+                let items: Vec<Value> = arr
+                    .iter()
+                    .filter_map(|it| {
+                        let track = it.get("trackName")?.as_str()?;
+                        let artist = it.get("artistName")?.as_str()?;
+                        let album = it.get("collectionName").and_then(|v| v.as_str()).unwrap_or("");
+                        let art = it.get("artworkUrl100").and_then(|v| v.as_str()).unwrap_or("");
+                        let dur_ms = it.get("trackTimeMillis").and_then(|v| v.as_u64()).unwrap_or(0);
+                        Some(serde_json::json!({
+                            "track": track,
+                            "artist": artist,
+                            "album": album,
+                            "artwork": art,
+                            "duration": (dur_ms as f64) / 1000.0
+                        }))
+                    })
+                    .collect();
+                return serde_json::json!({ "ok": true, "results": items });
+            }
+        }
+    }
+    serde_json::json!({ "ok": false, "results": [] })
+}
+
+fn extract_spotify_track_id(html: &str) -> Option<String> {
+    for needle in ["open.spotify.com%2Ftrack%2F", "open.spotify.com/track/"] {
+        if let Some(idx) = html.find(needle) {
+            let rest = &html[idx + needle.len()..];
+            let id: String = rest
+                .chars()
+                .take(22)
+                .take_while(|c| c.is_ascii_alphanumeric())
+                .collect();
+            if id.len() == 22 {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn play_spotify_search(query: &str) -> Value {
+    let mut track = String::new();
+    let mut artist = String::new();
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            let decoded = percent_decode(v, true);
+            if k == "track" {
+                track = decoded;
+            } else if k == "artist" {
+                artist = decoded;
+            }
+        }
+    }
+    let clean_t = track.trim();
+    let clean_a = artist.trim();
+    if clean_t.is_empty() {
+        return serde_json::json!({ "ok": false, "error": "missing track" });
+    }
+    let ddg_q = format!("site:open.spotify.com/track {clean_t} {clean_a}");
+    let out = std::process::Command::new("curl")
+        .args([
+            "-sG",
+            "--max-time",
+            "6",
+            "-A",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+            "https://html.duckduckgo.com/html/",
+            "--data-urlencode",
+            &format!("q={ddg_q}"),
+        ])
+        .output();
+    if let Ok(o) = out {
+        let html = String::from_utf8_lossy(&o.stdout);
+        if let Some(track_id) = extract_spotify_track_id(&html) {
+            #[cfg(target_os = "macos")]
+            {
+                let script = format!(
+                    "tell application \"Spotify\" to play track \"spotify:track:{track_id}\""
+                );
+                let _ = std::process::Command::new("osascript")
+                    .arg("-e")
+                    .arg(&script)
+                    .output();
+            }
+            return serde_json::json!({ "ok": true, "mode": "direct", "trackId": track_id });
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let fallback_q = format!("{clean_t} {clean_a}");
+        let encoded: String = fallback_q
+            .bytes()
+            .map(|b| {
+                if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.') {
+                    (b as char).to_string()
+                } else {
+                    format!("%{:02X}", b)
+                }
+            })
+            .collect();
+        let _ = std::process::Command::new("open")
+            .arg(format!("spotify:search:{encoded}"))
+            .output();
+    }
+    serde_json::json!({ "ok": true, "mode": "search_uri" })
 }
 
 #[cfg(test)]
@@ -1036,6 +1458,25 @@ mod tests {
             .parse()
             .unwrap();
         (status, hdr, resp[pos + 4..].to_vec())
+    }
+
+    #[test]
+    fn spotify_artwork_url_allowlist_blocks_ssrf() {
+        assert!(is_allowed_spotify_artwork_url(
+            "https://i.scdn.co/image/ab67616d0000b2734f29891e948136f43b79085a"
+        ));
+        assert!(!is_allowed_spotify_artwork_url("http://127.0.0.1:8080/secret"));
+        assert!(!is_allowed_spotify_artwork_url("https://evil.com/image/foo"));
+        assert!(!is_allowed_spotify_artwork_url("file:///etc/passwd"));
+        assert!(!is_allowed_spotify_artwork_url("https://i.scdn.co/image/foo?a=1&b=2"));
+        assert_eq!(
+            extract_spotify_track_id("href=\"https://open.spotify.com/track/6jdOi5U5LBzQrc4c1VT983?si=1\""),
+            Some("6jdOi5U5LBzQrc4c1VT983".to_string())
+        );
+        assert_eq!(
+            extract_spotify_track_id("uddg=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F6jdOi5U5LBzQrc4c1VT983&amp;rut=1"),
+            Some("6jdOi5U5LBzQrc4c1VT983".to_string())
+        );
     }
 
     #[test]
