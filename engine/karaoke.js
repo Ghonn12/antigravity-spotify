@@ -85,6 +85,8 @@
     ambientOpacity: 0.78,
     blurredArtCanvasA: null,
     blurredArtCanvasB: null,
+    blurredArtPrevA: null,
+    blurredArtFadeStart: 0,
     blurredArtSrc: '',
     scrubPeekActive: false,
     scrubPeekSec: 0,
@@ -1482,10 +1484,10 @@
         letter-spacing: -0.028em;
         line-height: 1.20;
         font-size: clamp(24px, 2.55vw, 39px);
-        color: var(--agy-sp-fg-muted, rgba(255, 255, 255, 0.28));
+        color: var(--agy-sp-fg-muted, rgba(255, 255, 255, 0.24));
         transform-origin: left center;
         transform: scale(0.95);
-        opacity: 0.56;
+        opacity: 0.36;
         transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.32s ease, color 0.32s ease, background 0.20s ease;
       }
       #agy-karaoke-panel .agy-k-line {
@@ -1494,29 +1496,29 @@
         margin: 2px 0;
       }
       .agy-k-line.near {
-        color: var(--agy-sp-fg-near, rgba(255, 255, 255, 0.52));
-        opacity: 0.84;
+        color: var(--agy-sp-fg-near, rgba(255, 255, 255, 0.44));
+        opacity: 0.54;
       }
       .agy-k-line.past {
-        color: var(--agy-sp-fg-past, rgba(255, 255, 255, 0.20));
-        opacity: 0.40;
+        color: var(--agy-sp-fg-past, rgba(255, 255, 255, 0.18));
+        opacity: 0.24;
       }
       .agy-k-lyrics-scroll:hover .agy-k-line {
-        opacity: 0.92;
+        opacity: 0.86;
       }
       .agy-k-line:hover {
         background: rgba(255, 255, 255, 0.10);
-        color: var(--agy-sp-line-hover, rgba(255, 255, 255, 0.94));
+        color: var(--agy-sp-line-hover, rgba(255, 255, 255, 0.96));
         opacity: 1;
       }
       .agy-k-line.active {
         transform: scale(1.04) translateY(-2px);
         opacity: 1;
-        background-image: linear-gradient(90deg, #ffffff 0%, #ffffff var(--agy-p, 100%), rgba(255, 255, 255, 0.46) calc(var(--agy-p, 100%) + 12%), rgba(255, 255, 255, 0.34) 100%);
+        background-image: linear-gradient(90deg, #ffffff 0%, #ffffff var(--agy-p, 100%), rgba(255, 255, 255, 0.52) calc(var(--agy-p, 100%) + 12%), rgba(255, 255, 255, 0.36) 100%);
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
-        text-shadow: 0 0 18px rgba(255, 255, 255, 0.65), 0 0 42px var(--agy-sp-glow, rgba(255, 255, 255, 0.34));
+        text-shadow: 0 0 22px rgba(255, 255, 255, 0.78), 0 0 46px var(--agy-sp-glow, rgba(255, 255, 255, 0.40));
       }
       [data-lyric-style="neon"] .agy-k-line.active {
         background-image: linear-gradient(90deg, #ffffff 0%, var(--agy-sp-accent, #38bdf8) var(--agy-p, 100%), rgba(255, 255, 255, 0.34) calc(var(--agy-p, 100%) + 14%));
@@ -1701,6 +1703,15 @@
     ctxB.drawImage(state.artworkImg, -14, -14, 156, 156);
     ctxB.restore();
 
+    if (state.blurredArtPrevA) {
+      state.blurredArtPrevA.width = 0;
+      state.blurredArtPrevA.height = 0;
+      state.blurredArtPrevA = null;
+    }
+    if (state.blurredArtCanvasA && state.blurredArtSrc && state.blurredArtSrc !== state.artworkProxy) {
+      state.blurredArtPrevA = state.blurredArtCanvasA;
+      state.blurredArtFadeStart = performance.now();
+    }
     state.blurredArtCanvasA = ca;
     state.blurredArtCanvasB = cb;
     state.blurredArtSrc = state.artworkProxy;
@@ -1816,7 +1827,7 @@
     const w = canvas.width;
     const h = canvas.height;
 
-    const elapsed = Math.min(1, Math.max(0, (nowMs - state.paletteStart) / 950));
+    const elapsed = Math.min(1, Math.max(0, (nowMs - state.paletteStart) / 1350));
     const ease = elapsed < 0.5 ? 4 * elapsed * elapsed * elapsed : 1 - Math.pow(-2 * elapsed + 2, 3) / 2;
     for (let i = 0; i < 5; i++) {
       for (let c = 0; c < 3; c++) {
@@ -1871,7 +1882,20 @@
         const drawA = w * scaleA;
         ctx.translate(w * 0.5 + oxA, h * 0.5 + oyA);
         ctx.rotate(t * (isStage ? 0.22 : 0.16));
-        ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
+        if (state.blurredArtPrevA) {
+          const fProg = Math.min(1, Math.max(0, (nowMs - state.blurredArtFadeStart) / 1350));
+          const fEase = fProg < 0.5 ? 4 * fProg * fProg * fProg : 1 - Math.pow(-2 * fProg + 2, 3) / 2;
+          ctx.drawImage(state.blurredArtPrevA, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
+          ctx.globalAlpha = fEase;
+          ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
+          if (fProg >= 1) {
+            state.blurredArtPrevA.width = 0;
+            state.blurredArtPrevA.height = 0;
+            state.blurredArtPrevA = null;
+          }
+        } else {
+          ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
+        }
         ctx.restore();
 
         const scaleB = (isStage ? 1.64 : 1.54) + 0.09 * Math.cos(t * 0.47 + 1.2) + bass * 0.08;
@@ -3811,6 +3835,13 @@
             <input type="range" min="0" max="100" value="100" class="agy-k-vol-input" data-k-vol="1" aria-label="Spotify volume" style="flex:1;" />
             <span style="display:inline-flex;opacity:0.56;">${ICONS.volHigh}</span>
           </div>
+          <div class="agy-upnext-mini-bar" data-notch-next-wrap="1" style="display:none;margin-top:8px;">
+            <button type="button" data-k-act="panel-tab-toggle" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;background:transparent;border:none;color:inherit;padding:0;cursor:pointer;font-size:11px;text-align:left;">
+              <span style="display:inline-flex;opacity:0.65;flex-shrink:0;">${ICONS.list}</span>
+              <span data-notch-next-txt="1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+            </button>
+            <button type="button" class="agy-k-pill" data-k-act="upnext-play-first" data-notch-next-cta="1" style="padding:2px 8px;font-size:10px;flex-shrink:0;">Play</button>
+          </div>
         </div>
         <div class="agy-k-lyrics-col" data-k-panel-lyrics="1" style="border-top:1px solid rgba(255,255,255,0.08);">
           <div class="agy-k-lyrics-scroll" data-k-lyrics-box="1"></div>
@@ -3932,6 +3963,13 @@
                 <span style="display:inline-flex;opacity:0.56;">${ICONS.volLow}</span>
                 <input type="range" min="0" max="100" value="100" class="agy-k-vol-input" data-k-vol="1" aria-label="Spotify volume" style="flex:1;" />
                 <span style="display:inline-flex;opacity:0.56;">${ICONS.volHigh}</span>
+              </div>
+              <div class="agy-upnext-mini-bar" data-notch-next-wrap="1" style="display:none;width:100%;box-sizing:border-box;">
+                <button type="button" data-k-act="queue-drawer-toggle" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;background:transparent;border:none;color:inherit;padding:0;cursor:pointer;font-size:11.5px;text-align:left;">
+                  <span style="display:inline-flex;opacity:0.65;flex-shrink:0;">${ICONS.list}</span>
+                  <span data-notch-next-txt="1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+                </button>
+                <button type="button" class="agy-k-pill" data-k-act="upnext-play-first" data-notch-next-cta="1" style="padding:3px 9px;font-size:10.5px;flex-shrink:0;">Play</button>
               </div>
             </div>
             <div class="agy-k-lyrics-col">
@@ -4383,7 +4421,7 @@
       state.lastMeshFrame = nowMs;
 
       const bass = sampleBassEnergy(nowMs);
-      const palTransitioning = (nowMs - state.paletteStart) < 1050;
+      const palTransitioning = (nowMs - state.paletteStart) < 1450 || Boolean(state.blurredArtPrevA);
       const shouldAnimate = !reduced && (state.playing || state.bassLiveActive || bass > 0.008 || palTransitioning);
 
       if (shouldAnimate || !state.meshSleeping) {
@@ -4615,6 +4653,11 @@
       state.blurredArtCanvasB.width = 0;
       state.blurredArtCanvasB.height = 0;
       state.blurredArtCanvasB = null;
+    }
+    if (state.blurredArtPrevA) {
+      state.blurredArtPrevA.width = 0;
+      state.blurredArtPrevA.height = 0;
+      state.blurredArtPrevA = null;
     }
     state.blurredArtSrc = '';
     state.artworkImg = null;
