@@ -2812,7 +2812,14 @@
       }
       for (let i = 0; i < state.syncedLyrics.length; i++) {
         const line = state.syncedLyrics[i];
-        const wordsHtml = String(line.text || '').split(/\s+/).filter(Boolean).map((w) => `<span class="agy-k-w">${esc(w)}</span>`).join(' ');
+        const rawWords = String(line.text || '').split(/\s+/).filter(Boolean);
+        const weights = rawWords.map((w) => Math.max(2, w.replace(/[^a-zA-Z0-9]/g, '').length + 1));
+        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+        let acc = 0;
+        const wordsHtml = rawWords.map((w, wi) => {
+          acc += weights[wi];
+          return `<span class="agy-k-w" data-w-end="${(acc / totalW).toFixed(4)}">${esc(w)}</span>`;
+        }).join(' ');
         items.push(`<button type="button" class="agy-k-line" data-k-idx="${i}" data-k-t="${line.t}">${wordsHtml}</button>`);
         if (i + 1 < state.syncedLyrics.length && (state.syncedLyrics[i + 1].t - line.t) >= 5.5) {
           items.push(`<div class="agy-k-dots" data-k-dots="${i}" style="display:none;"><span class="agy-k-dot"></span><span class="agy-k-dot"></span><span class="agy-k-dot"></span></div>`);
@@ -4509,7 +4516,14 @@
       const ratioLine = Math.max(0, Math.min(0.999, (adjSec - startT) / span));
       const words = activeLine.querySelectorAll('.agy-k-w');
       if (words.length) {
-        const wIdx = Math.min(words.length - 1, Math.floor(ratioLine * words.length));
+        let wIdx = words.length - 1;
+        for (let wi = 0; wi < words.length; wi++) {
+          const endFrac = parseFloat(words[wi].getAttribute('data-w-end') || '1');
+          if (ratioLine < endFrac) {
+            wIdx = wi;
+            break;
+          }
+        }
         if (activeLine.dataset.lastWordIdx !== String(wIdx)) {
           activeLine.dataset.lastWordIdx = String(wIdx);
           for (let wi = 0; wi < words.length; wi++) {
@@ -4600,7 +4614,15 @@
       state.running = Boolean(data && data.running);
       state.playing = Boolean(data && data.playing);
       if (!state.draggingScrub) {
-        state.position = Number(data && data.position) || 0;
+        const newPos = Number(data && data.position) || 0;
+        const incomingKey = `${(data && data.artist) || ''}::${(data && data.track) || ''}`;
+        if (state.playing && prevPlaying && state.trackKey && incomingKey === state.trackKey && state.fetchedAt > 0) {
+          const predPos = currentPlaybackSec();
+          const drift = newPos - predPos;
+          state.position = Math.abs(drift) < 0.85 ? Math.max(0, predPos + drift * 0.35) : newPos;
+        } else {
+          state.position = newPos;
+        }
       }
       state.duration = Number(data && data.duration) || 0;
       state.volume = Number.isFinite(Number(data && data.volume)) ? Number(data.volume) : state.volume;
