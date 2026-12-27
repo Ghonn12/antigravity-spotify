@@ -1786,6 +1786,49 @@
         pointer-events: none;
         background: radial-gradient(circle at 50% 50%, rgba(5, 5, 8, 0.06) 22%, rgba(4, 4, 8, 0.56) 100%);
       }
+      body[data-agy-wave-live="1"] .agy-shell [data-agy-greeting]::before {
+        display: none !important;
+      }
+      #agy-greeting-wave {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: min(260px, 68vw);
+        height: 40px;
+        margin: 0 auto 12px;
+        pointer-events: none;
+        contain: layout style;
+      }
+      #agy-greeting-wave span {
+        display: block;
+        width: 3.5px;
+        height: 34px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), var(--agy-sp-accent, #38bdf8));
+        transform: scaleY(0.14);
+        transform-origin: center center;
+        opacity: 0.42;
+        will-change: transform;
+        transition: opacity 0.28s ease;
+      }
+      #agy-greeting-wave.live span {
+        opacity: 0.92;
+      }
+      #agy-greeting-wave.idle span {
+        transform: scaleY(0.14) !important;
+        transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      }
+      .agy-greeting-logo-reactive {
+        transform-origin: center center;
+        will-change: transform;
+        transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+      }
+      .agy-greeting-logo-reactive.idle {
+        transform: scale3d(1, 1, 1) !important;
+        filter: none !important;
+        transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+      }
       @media (prefers-reduced-motion: reduce) {
         .agy-shell,
         #agy-notch-root,
@@ -5022,6 +5065,93 @@
     } else if (didTick24 && (state.playing || state.bassLiveActive || state.scrubPeekActive || state.draggingScrub)) {
       updatePlaybackFrames(false);
     }
+    if (state.layout === 'chat' || state.layout === 'split') {
+      updateGreetingVisualizer(nowMs, reduced);
+    }
+  }
+
+  function findGreetingLogo(greetingEl) {
+    if (!greetingEl) return null;
+    let cur = greetingEl.parentElement;
+    for (let depth = 0; depth < 3 && cur; depth++) {
+      const svgs = cur.querySelectorAll('svg');
+      for (let i = 0; i < svgs.length; i++) {
+        const s = svgs[i];
+        if (s.closest('#agy-greeting-wave, button, .surface-composer')) continue;
+        const r = s.getBoundingClientRect();
+        if (r.width >= 24 && r.height >= 24 && r.width <= 160) return s;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function updateGreetingVisualizer(nowMs, reduced) {
+    const greeting = document.querySelector('[data-agy-greeting]');
+    if (!greeting) {
+      if (document.body.dataset.agyWaveLive) delete document.body.dataset.agyWaveLive;
+      return;
+    }
+    let wave = document.getElementById('agy-greeting-wave');
+    if (!wave || wave.parentElement !== greeting.parentElement) {
+      if (wave) wave.remove();
+      wave = document.createElement('div');
+      wave.id = 'agy-greeting-wave';
+      wave.className = 'idle';
+      wave.setAttribute('aria-hidden', 'true');
+      let barsHtml = '';
+      for (let i = 0; i < 24; i++) barsHtml += '<span></span>';
+      wave.innerHTML = barsHtml;
+      greeting.parentElement.insertBefore(wave, greeting);
+    }
+    if (document.body.dataset.agyWaveLive !== '1') {
+      document.body.dataset.agyWaveLive = '1';
+    }
+    const logo = findGreetingLogo(greeting);
+    if (logo && !logo.classList.contains('agy-greeting-logo-reactive')) {
+      logo.classList.add('agy-greeting-logo-reactive');
+    }
+    const active = !reduced && (state.playing || state.bassLiveActive);
+    if (!active) {
+      if (!state.greetingWaveIdle) {
+        wave.classList.remove('live');
+        wave.classList.add('idle');
+        if (logo) logo.classList.add('idle');
+        state.greetingWaveIdle = true;
+      }
+      return;
+    }
+    if ((nowMs - (state.lastWaveFrame || 0)) < 24) return;
+    state.lastWaveFrame = nowMs;
+    state.greetingWaveIdle = false;
+    wave.classList.add('live');
+    wave.classList.remove('idle');
+    const bass = sampleBassEnergy(nowMs);
+    const surge = state.bassSurge || 0;
+    if (logo) {
+      logo.classList.remove('idle');
+      const sc = (1 + bass * 0.085 + surge * 0.045).toFixed(4);
+      const glowPx = Math.round(6 + bass * 18 + surge * 10);
+      logo.style.transform = `scale3d(${sc}, ${sc}, 1)`;
+      logo.style.filter = `drop-shadow(0 0 ${glowPx}px var(--agy-sp-glow, rgba(56, 189, 248, 0.55)))`;
+    }
+    const bars = wave.children;
+    const t = nowMs * 0.0055;
+    const useFft = state.bassMode === 'live' && state.bassLiveActive && state.bassFreqBuf;
+    for (let i = 0; i < bars.length; i++) {
+      const norm = Math.abs((i - 11.5) / 11.5);
+      const env = 1 - norm * norm * 0.62;
+      let amp = 0.14;
+      if (useFft) {
+        const bin = Math.min(state.bassFreqBuf.length - 1, 1 + Math.floor(norm * 24));
+        amp = 0.14 + (state.bassFreqBuf[bin] / 255) * 0.86 * env;
+      } else {
+        const w1 = 0.5 + 0.5 * Math.sin(t * 1.4 + i * 0.55);
+        const w2 = 0.5 + 0.5 * Math.cos(t * 2.3 - i * 0.85);
+        amp = 0.14 + (bass * 0.68 + surge * 0.24) * (0.38 + 0.62 * (w1 * 0.6 + w2 * 0.4)) * env;
+      }
+      bars[i].style.transform = `scaleY(${Math.min(1, Math.max(0.14, amp)).toFixed(3)})`;
+    }
   }
 
   function bindHotkeys() {
@@ -5279,6 +5409,13 @@
     });
     document.getElementById('agy-spotify-mesh-canvas')?.remove();
     document.getElementById('agy-album-blur-bg')?.remove();
+    document.getElementById('agy-greeting-wave')?.remove();
+    delete document.body.dataset.agyWaveLive;
+    document.querySelectorAll('.agy-greeting-logo-reactive').forEach((el) => {
+      el.classList.remove('agy-greeting-logo-reactive', 'idle');
+      el.style.transform = '';
+      el.style.filter = '';
+    });
     document.getElementById('agy-notch-root')?.remove();
     document.getElementById('agy-dynamic-island')?.remove();
     document.getElementById('agy-island-backdrop')?.remove();
