@@ -14,6 +14,7 @@
   const STORAGE_AUTO_WORK = 'agy_karaoke_auto_work_v3';
   const STORAGE_BASS_MODE = 'agy_karaoke_bass_v3';
   const STORAGE_AMB_OPACITY = 'agy_karaoke_ambient_opacity_v3';
+  const STORAGE_COVER_BLUR = 'agy_karaoke_cover_blur_v3';
   const STORAGE_QUEUE = 'agy_karaoke_queue_v3';
   const STORAGE_POOL_MODE = 'agy_karaoke_pool_mode_v3';
   const STORAGE_NOTCH_X = 'agy_karaoke_notch_x_v3';
@@ -83,11 +84,17 @@
     lastPhaseMs: 0,
     meshSleeping: false,
     ambientOpacity: 0.78,
+    coverBlur: 14,
     blurredArtCanvasA: null,
     blurredArtCanvasB: null,
     blurredArtPrevA: null,
+    blurredArtPrevB: null,
     blurredArtFadeStart: 0,
     blurredArtSrc: '',
+    albumBlurCanvas: null,
+    albumBlurPrev: null,
+    albumBlurFadeStart: 0,
+    albumBlurKey: '',
     scrubPeekActive: false,
     scrubPeekSec: 0,
     scrubPeekTimer: 0,
@@ -197,7 +204,7 @@
       const ls = localStorage.getItem(STORAGE_STYLE);
       if (ls === 'apple' || ls === 'neon' || ls === 'minimal') state.lyricStyle = ls;
       const bm = localStorage.getItem(STORAGE_BG_MODE);
-      if (bm === 'glow' || bm === 'aurora' || bm === 'blur-cover' || bm === 'prism' || bm === 'obsidian') state.bgMode = bm;
+      if (bm === 'glow' || bm === 'aurora' || bm === 'blur-cover' || bm === 'album-blur' || bm === 'prism' || bm === 'obsidian') state.bgMode = bm;
       state.vinyl = localStorage.getItem(STORAGE_VINYL) === 'true';
       state.hideOverview = localStorage.getItem(STORAGE_HIDE_OV) === 'true';
       state.autoWorkKaraoke = localStorage.getItem(STORAGE_AUTO_WORK) === 'true';
@@ -205,6 +212,8 @@
       if (bassSaved === 'beat' || bassSaved === 'live') state.bassMode = bassSaved;
       const opSaved = parseFloat(localStorage.getItem(STORAGE_AMB_OPACITY) || '0.78');
       if (Number.isFinite(opSaved)) state.ambientOpacity = Math.max(0.15, Math.min(1, opSaved));
+      const blurSaved = parseInt(localStorage.getItem(STORAGE_COVER_BLUR) || '14', 10);
+      if (Number.isFinite(blurSaved)) state.coverBlur = Math.max(0, Math.min(28, blurSaved));
       const qRaw = localStorage.getItem(STORAGE_QUEUE);
       if (qRaw) {
         const parsed = JSON.parse(qRaw);
@@ -240,6 +249,7 @@
       localStorage.setItem(STORAGE_AUTO_WORK, String(state.autoWorkKaraoke));
       localStorage.setItem(STORAGE_BASS_MODE, state.bassMode);
       localStorage.setItem(STORAGE_AMB_OPACITY, String(state.ambientOpacity.toFixed(2)));
+      localStorage.setItem(STORAGE_COVER_BLUR, String(Math.round(state.coverBlur)));
       localStorage.setItem(STORAGE_OFFSET, String(state.offsetSec.toFixed(1)));
       localStorage.setItem(STORAGE_POOL_MODE, String(state.poolMode));
       if (Number.isFinite(state.notchManualRatio)) {
@@ -1766,6 +1776,42 @@
     return { a: ca, b: cb };
   }
 
+  function ensureAlbumBlurCanvas() {
+    if (!state.artworkImg || !state.artworkImg.complete || state.artworkImg.naturalWidth <= 0 || !state.artworkImgSrc) return null;
+    const blurPx = Math.max(0, Math.min(28, Math.round(state.coverBlur)));
+    const key = `${state.artworkImgSrc}|${blurPx}`;
+    if (state.albumBlurCanvas && state.albumBlurKey === key) return state.albumBlurCanvas;
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d', { alpha: false });
+    if (!ctx) return null;
+    ctx.fillStyle = '#050508';
+    ctx.fillRect(0, 0, size, size);
+    const pad = Math.round(blurPx * 1.4);
+    ctx.filter = blurPx > 0 ? `blur(${blurPx}px) saturate(1.18) brightness(0.86)` : 'saturate(1.08) brightness(0.88)';
+    ctx.drawImage(state.artworkImg, -pad, -pad, size + pad * 2, size + pad * 2);
+    ctx.filter = 'none';
+
+    const prevSrc = state.albumBlurKey ? state.albumBlurKey.split('|')[0] : '';
+    if (state.albumBlurPrev) {
+      state.albumBlurPrev.width = 0;
+      state.albumBlurPrev.height = 0;
+      state.albumBlurPrev = null;
+    }
+    if (state.albumBlurCanvas && prevSrc && prevSrc !== state.artworkImgSrc) {
+      state.albumBlurPrev = state.albumBlurCanvas;
+      state.albumBlurFadeStart = performance.now();
+    } else if (state.albumBlurCanvas) {
+      state.albumBlurCanvas.width = 0;
+      state.albumBlurCanvas.height = 0;
+    }
+    state.albumBlurCanvas = c;
+    state.albumBlurKey = key;
+    return c;
+  }
+
   function stopLiveBass() {
     state.bassLiveActive = false;
     if (state.bassStream) {
@@ -1915,6 +1961,42 @@
       ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over';
       return;
+    }
+
+    if (state.bgMode === 'album-blur') {
+      const plane = ensureAlbumBlurCanvas();
+      if (plane) {
+        ctx.fillStyle = '#050508';
+        ctx.fillRect(0, 0, w, h);
+        const drawCover = (imgEl) => {
+          const scale = Math.max(w / imgEl.width, h / imgEl.height) * 1.04;
+          const dw = imgEl.width * scale;
+          const dh = imgEl.height * scale;
+          ctx.drawImage(imgEl, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+        };
+        const fProg = state.albumBlurPrev ? Math.min(1, Math.max(0, (nowMs - state.albumBlurFadeStart) / 3000)) : 1;
+        const fEase = fProg < 0.5 ? 4 * fProg * fProg * fProg : 1 - Math.pow(-2 * fProg + 2, 3) / 2;
+        if (state.albumBlurPrev && fProg < 1) {
+          drawCover(state.albumBlurPrev);
+          ctx.save();
+          ctx.globalAlpha = fEase;
+          drawCover(plane);
+          ctx.restore();
+        } else {
+          drawCover(plane);
+          if (state.albumBlurPrev && fProg >= 1) {
+            state.albumBlurPrev.width = 0;
+            state.albumBlurPrev.height = 0;
+            state.albumBlurPrev = null;
+          }
+        }
+        const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.16, w * 0.5, h * 0.5, w * 0.80);
+        vig.addColorStop(0, 'rgba(5, 5, 8, 0.10)');
+        vig.addColorStop(1, `rgba(4, 4, 8, ${Math.min(0.62, vigEdge + 0.08).toFixed(2)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+        return;
+      }
     }
 
     if (state.bgMode === 'blur-cover') {
@@ -2726,6 +2808,7 @@
     if (state.bgMode === 'glow') return 'Apple Glow';
     if (state.bgMode === 'aurora') return 'Aurora Flow';
     if (state.bgMode === 'blur-cover') return 'Cover Blur';
+    if (state.bgMode === 'album-blur') return 'Album Blur';
     if (state.bgMode === 'prism') return 'Vivid Prism';
     return 'Obsidian';
   }
@@ -3151,6 +3234,11 @@
                 <input type="range" min="15" max="100" value="78" class="agy-k-vol-input" data-k-amb-op="1" aria-label="Backdrop opacity" aria-valuetext="78%" style="flex:1;" />
                 <span data-k-amb-op-lbl="1" style="min-width:32px;text-align:right;font-size:11px;color:rgba(255,255,255,0.86);font-variant-numeric:tabular-nums;">78%</span>
               </div>
+              <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.06);">
+                <span style="font-size:11px;color:rgba(255,255,255,0.76);white-space:nowrap;">Cover blur</span>
+                <input type="range" min="0" max="28" value="14" class="agy-k-vol-input" data-k-cover-blur="1" aria-label="Cover blur" aria-valuetext="14px" style="flex:1;" />
+                <span data-k-cover-blur-lbl="1" style="min-width:32px;text-align:right;font-size:11px;color:rgba(255,255,255,0.86);font-variant-numeric:tabular-nums;">14px</span>
+              </div>
               <div class="agy-upnext-mini-bar" data-notch-next-wrap="1" style="display:none;">
                 <button type="button" data-k-act="notch-tab-upnext" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;background:transparent;border:none;color:inherit;padding:0;cursor:pointer;font-size:11px;text-align:left;">
                   <span style="display:inline-flex;opacity:0.65;flex-shrink:0;">${ICONS.list}</span>
@@ -3446,6 +3534,13 @@
     inp.setAttribute('aria-valuetext', pct + '%');
   }
 
+  function paintBlurSlider(inp, px) {
+    if (!inp) return;
+    const fill = Math.max(0, Math.min(100, (px / 28) * 100));
+    inp.style.background = `linear-gradient(90deg, rgba(255,255,255,0.88) ${fill.toFixed(1)}%, rgba(255,255,255,0.20) ${fill.toFixed(1)}%)`;
+    inp.setAttribute('aria-valuetext', px + 'px');
+  }
+
   function updateNotchInPlace() {
     const root = document.getElementById('agy-notch-root');
     if (!root) return;
@@ -3534,6 +3629,14 @@
     });
     const bgLbl = root.querySelector('[data-k-bg-lbl]');
     if (bgLbl) bgLbl.textContent = bgModeLabel();
+    const blurVal = Math.round(state.coverBlur);
+    const blurInp = root.querySelector('[data-k-cover-blur]');
+    if (blurInp) {
+      if (document.activeElement !== blurInp) blurInp.value = String(blurVal);
+      paintBlurSlider(blurInp, blurVal);
+    }
+    const blurLbl = root.querySelector('[data-k-cover-blur-lbl]');
+    if (blurLbl) blurLbl.textContent = blurVal + 'px';
     const bassLbl = root.querySelector('[data-k-bass-lbl]');
     if (bassLbl) bassLbl.textContent = bassLabelText();
     const bassBtn = root.querySelector('[data-k-bass-btn]');
@@ -3676,7 +3779,7 @@
         savePrefs();
         updateAllInPlace();
       } else if (act === 'bg-cycle') {
-        const order = ['glow', 'aurora', 'blur-cover', 'prism', 'obsidian'];
+        const order = ['glow', 'aurora', 'blur-cover', 'album-blur', 'prism', 'obsidian'];
         state.bgMode = order[(order.indexOf(state.bgMode) + 1) % order.length];
         state.meshSleeping = false;
         savePrefs();
@@ -3757,6 +3860,18 @@
         });
         return;
       }
+      const coverBlur = e.target && e.target.closest ? e.target.closest('[data-k-cover-blur]') : null;
+      if (coverBlur) {
+        const px = Math.max(0, Math.min(28, parseInt(coverBlur.value, 10) || 0));
+        state.coverBlur = px;
+        state.meshSleeping = false;
+        document.querySelectorAll('[data-k-cover-blur-lbl]').forEach((el) => { el.textContent = px + 'px'; });
+        document.querySelectorAll('[data-k-cover-blur]').forEach((inp) => {
+          if (inp !== coverBlur) inp.value = String(px);
+          paintBlurSlider(inp, px);
+        });
+        return;
+      }
       const volSlider = e.target && e.target.closest ? e.target.closest('[data-k-vol]') : null;
       if (volSlider) {
         const v = Math.max(0, Math.min(100, parseInt(volSlider.value, 10) || 0));
@@ -3772,6 +3887,15 @@
         state.ambientOpacity = pct / 100;
         savePrefs();
         applyAmbientOpacity();
+        updateAllInPlace();
+        return;
+      }
+      const coverBlur = e.target && e.target.closest ? e.target.closest('[data-k-cover-blur]') : null;
+      if (coverBlur) {
+        const px = Math.max(0, Math.min(28, parseInt(coverBlur.value, 10) || 0));
+        state.coverBlur = px;
+        state.meshSleeping = false;
+        savePrefs();
         updateAllInPlace();
         return;
       }
@@ -3846,6 +3970,11 @@
             <span style="font-size:12px;color:rgba(255,255,255,0.76);white-space:nowrap;">Backdrop opacity</span>
             <input type="range" min="15" max="100" value="78" class="agy-k-vol-input" data-k-amb-op="1" aria-label="Backdrop opacity" aria-valuetext="78%" style="flex:1;" />
             <span data-k-amb-op-lbl="1" style="min-width:32px;text-align:right;font-size:11.5px;color:rgba(255,255,255,0.86);font-variant-numeric:tabular-nums;">78%</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:rgba(255,255,255,0.76);white-space:nowrap;">Cover blur</span>
+            <input type="range" min="0" max="28" value="14" class="agy-k-vol-input" data-k-cover-blur="1" aria-label="Cover blur" aria-valuetext="14px" style="flex:1;" />
+            <span data-k-cover-blur-lbl="1" style="min-width:32px;text-align:right;font-size:11.5px;color:rgba(255,255,255,0.86);font-variant-numeric:tabular-nums;">14px</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:12px;color:rgba(255,255,255,0.74);">Bass Motion</span>
@@ -3974,6 +4103,11 @@
               <span style="font-size:12px;color:rgba(255,255,255,0.76);white-space:nowrap;">Backdrop opacity</span>
               <input type="range" min="15" max="100" value="78" class="agy-k-vol-input" data-k-amb-op="1" aria-label="Backdrop opacity" aria-valuetext="78%" style="flex:1;" />
               <span data-k-amb-op-lbl="1" style="min-width:32px;text-align:right;font-size:11.5px;color:rgba(255,255,255,0.86);font-variant-numeric:tabular-nums;">78%</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:12px;color:rgba(255,255,255,0.76);white-space:nowrap;">Cover blur</span>
+              <input type="range" min="0" max="28" value="14" class="agy-k-vol-input" data-k-cover-blur="1" aria-label="Cover blur" aria-valuetext="14px" style="flex:1;" />
+              <span data-k-cover-blur-lbl="1" style="min-width:32px;text-align:right;font-size:11.5px;color:rgba(255,255,255,0.86);font-variant-numeric:tabular-nums;">14px</span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span style="font-size:12px;color:rgba(255,255,255,0.72);">Bass Motion</span>
@@ -4158,6 +4292,14 @@
     }
     const opLbl = container.querySelector('[data-k-amb-op-lbl]');
     if (opLbl) opLbl.textContent = opPct + '%';
+    const blurPx = Math.round(state.coverBlur);
+    const blurInp = container.querySelector('[data-k-cover-blur]');
+    if (blurInp) {
+      if (document.activeElement !== blurInp) blurInp.value = String(blurPx);
+      paintBlurSlider(blurInp, blurPx);
+    }
+    const blurLbl = container.querySelector('[data-k-cover-blur-lbl]');
+    if (blurLbl) blurLbl.textContent = blurPx + 'px';
     const offLbl = container.querySelector('[data-k-offset-lbl]');
     if (offLbl) offLbl.textContent = `${state.offsetSec > 0 ? '+' : ''}${state.offsetSec.toFixed(1)}s`;
 
@@ -4478,7 +4620,7 @@
     state.rafId = requestAnimationFrame(loopFrame);
     if (document.hidden) return;
     const reduced = Boolean(state.reducedMotion);
-    const palTransitioning = (nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA);
+    const palTransitioning = (nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA) || Boolean(state.albumBlurPrev);
     const frameInterval = palTransitioning ? 16 : (state.layout === 'stage' ? 33 : 50);
     const didTick24 = (nowMs - state.lastMeshFrame) >= frameInterval;
     if (didTick24) {
@@ -4724,6 +4866,22 @@
       state.blurredArtPrevA.height = 0;
       state.blurredArtPrevA = null;
     }
+    if (state.blurredArtPrevB) {
+      state.blurredArtPrevB.width = 0;
+      state.blurredArtPrevB.height = 0;
+      state.blurredArtPrevB = null;
+    }
+    if (state.albumBlurCanvas) {
+      state.albumBlurCanvas.width = 0;
+      state.albumBlurCanvas.height = 0;
+      state.albumBlurCanvas = null;
+    }
+    if (state.albumBlurPrev) {
+      state.albumBlurPrev.width = 0;
+      state.albumBlurPrev.height = 0;
+      state.albumBlurPrev = null;
+    }
+    state.albumBlurKey = '';
     state.blurredArtSrc = '';
     state.artworkImg = null;
     state.artworkImgSrc = '';
