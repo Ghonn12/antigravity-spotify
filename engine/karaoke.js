@@ -1566,15 +1566,33 @@
       .agy-k-line.active {
         transform: scale(1.04) translateY(-2px);
         opacity: 1;
-        background-image: linear-gradient(90deg, #ffffff 0%, #ffffff var(--agy-p, 100%), rgba(255, 255, 255, 0.52) calc(var(--agy-p, 100%) + 12%), rgba(255, 255, 255, 0.36) 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        text-shadow: 0 0 22px rgba(255, 255, 255, 0.78), 0 0 46px var(--agy-sp-glow, rgba(255, 255, 255, 0.40));
+        color: #ffffff;
       }
-      [data-lyric-style="neon"] .agy-k-line.active {
-        background-image: linear-gradient(90deg, #ffffff 0%, var(--agy-sp-accent, #38bdf8) var(--agy-p, 100%), rgba(255, 255, 255, 0.34) calc(var(--agy-p, 100%) + 14%));
-        text-shadow: 0 0 36px var(--agy-sp-glow, rgba(56, 189, 248, 0.55));
+      .agy-k-w {
+        display: inline-block;
+        transform-origin: center bottom;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease, text-shadow 0.26s ease;
+      }
+      .agy-k-line.active .agy-k-w {
+        color: rgba(255, 255, 255, 0.42);
+      }
+      .agy-k-line.active .agy-k-w.done {
+        color: rgba(255, 255, 255, 0.94);
+        transform: translateY(0) scale(1);
+        text-shadow: 0 0 18px rgba(255, 255, 255, 0.44);
+      }
+      .agy-k-line.active .agy-k-w.now {
+        color: #ffffff;
+        transform: translateY(-3px) scale(1.08);
+        text-shadow: 0 0 22px rgba(255, 255, 255, 0.92), 0 0 48px rgba(255, 255, 255, 0.52), 0 0 76px var(--agy-sp-glow, rgba(255, 255, 255, 0.46));
+      }
+      [data-lyric-style="neon"] .agy-k-line.active .agy-k-w.now {
+        color: #ffffff;
+        text-shadow: 0 0 22px #ffffff, 0 0 48px var(--agy-sp-accent, #38bdf8), 0 0 82px var(--agy-sp-glow, rgba(56, 189, 248, 0.65));
+      }
+      [data-lyric-style="minimal"] .agy-k-line.active .agy-k-w.now {
+        transform: none;
+        text-shadow: none;
       }
       [data-lyric-style="minimal"] .agy-k-line {
         filter: none !important;
@@ -2789,7 +2807,8 @@
       }
       for (let i = 0; i < state.syncedLyrics.length; i++) {
         const line = state.syncedLyrics[i];
-        items.push(`<button type="button" class="agy-k-line" data-k-idx="${i}" data-k-t="${line.t}">${esc(line.text)}</button>`);
+        const wordsHtml = String(line.text || '').split(/\s+/).filter(Boolean).map((w) => `<span class="agy-k-w">${esc(w)}</span>`).join(' ');
+        items.push(`<button type="button" class="agy-k-line" data-k-idx="${i}" data-k-t="${line.t}">${wordsHtml}</button>`);
         if (i + 1 < state.syncedLyrics.length && (state.syncedLyrics[i + 1].t - line.t) >= 5.5) {
           items.push(`<div class="agy-k-dots" data-k-dots="${i}" style="display:none;"><span class="agy-k-dot"></span><span class="agy-k-dot"></span><span class="agy-k-dot"></span></div>`);
         }
@@ -4476,13 +4495,24 @@
     }
 
     if (activeIdx >= 0 && lines[activeIdx]) {
+      const activeLine = lines[activeIdx];
       const startT = state.syncedLyrics[activeIdx].t;
       const endT = (activeIdx + 1 < state.syncedLyrics.length)
         ? Math.min(state.syncedLyrics[activeIdx + 1].t, startT + 7.0)
         : Math.min(state.duration || (startT + 4.5), startT + 5.0);
       const span = Math.max(0.4, endT - startT);
-      const progress = Math.max(0, Math.min(100, ((adjSec - startT) / span) * 100));
-      lines[activeIdx].style.setProperty('--agy-p', progress.toFixed(1) + '%');
+      const ratioLine = Math.max(0, Math.min(0.999, (adjSec - startT) / span));
+      const words = activeLine.querySelectorAll('.agy-k-w');
+      if (words.length) {
+        const wIdx = Math.min(words.length - 1, Math.floor(ratioLine * words.length));
+        if (activeLine.dataset.lastWordIdx !== String(wIdx)) {
+          activeLine.dataset.lastWordIdx = String(wIdx);
+          for (let wi = 0; wi < words.length; wi++) {
+            words[wi].classList.toggle('done', wi < wIdx);
+            words[wi].classList.toggle('now', wi === wIdx);
+          }
+        }
+      }
     }
   }
 
