@@ -1224,8 +1224,11 @@
         z-index: 0 !important;
         clip-path: var(--agy-hole-clip, none) !important;
       }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] .browser-hole-opaque:not([data-browser-hole]) {
-        background-color: rgba(8, 8, 12, 0.46) !important;
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] .browser-hole-opaque:not([data-browser-hole]),
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-pane-id]:not([data-browser-hole]),
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-tiling-pane]:not([data-browser-hole]),
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] .bg-sidebar {
+        background-color: transparent !important;
         background-image: none !important;
       }
     ` : `
