@@ -453,6 +453,9 @@
         }
       }
     };
+    img.onerror = () => {
+      if (state.lastArtworkForPalette === proxyUrl) state.lastArtworkForPalette = '';
+    };
     img.src = proxyUrl;
   }
 
@@ -4428,7 +4431,7 @@
         const key = `${data.artist || ''}::${data.track}`;
         const artUrl = String(data.artwork || '').trim();
         const proxy = artUrl ? `${base}/spotify_artwork?url=${encodeURIComponent(artUrl)}` : '';
-        if (proxy && proxy !== state.artworkProxy) {
+        if (proxy && (proxy !== state.artworkProxy || proxy !== state.lastArtworkForPalette)) {
           state.artwork = artUrl;
           state.artworkProxy = proxy;
           extractPaletteFromArtwork(proxy);
