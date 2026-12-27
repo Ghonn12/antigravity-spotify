@@ -5073,13 +5073,13 @@
   function findGreetingLogo(greetingEl) {
     if (!greetingEl) return null;
     let cur = greetingEl.parentElement;
-    for (let depth = 0; depth < 3 && cur; depth++) {
-      const svgs = cur.querySelectorAll('svg');
-      for (let i = 0; i < svgs.length; i++) {
-        const s = svgs[i];
+    for (let depth = 0; depth < 4 && cur; depth++) {
+      const nodes = cur.querySelectorAll('svg, img');
+      for (let i = 0; i < nodes.length; i++) {
+        const s = nodes[i];
         if (s.closest('#agy-greeting-wave, button, .surface-composer')) continue;
         const r = s.getBoundingClientRect();
-        if (r.width >= 24 && r.height >= 24 && r.width <= 160) return s;
+        if (r.width >= 24 && r.height >= 24 && r.width <= 200) return s;
       }
       cur = cur.parentElement;
     }
