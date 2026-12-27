@@ -2096,11 +2096,15 @@
       if (plane) {
         ctx.fillStyle = '#050508';
         ctx.fillRect(0, 0, w, h);
+        const t = phase * (isStage ? 0.62 : 0.48);
+        const breathe = 1.12 + 0.04 * Math.sin(t * 0.55) + bass * 0.05;
+        const ox = Math.sin(t * 0.43) * (w * (isStage ? 0.045 : 0.032));
+        const oy = Math.cos(t * 0.57) * (h * (isStage ? 0.045 : 0.032));
         const drawCover = (imgEl) => {
-          const scale = Math.max(w / imgEl.width, h / imgEl.height) * 1.04;
+          const scale = Math.max(w / imgEl.width, h / imgEl.height) * breathe;
           const dw = imgEl.width * scale;
           const dh = imgEl.height * scale;
-          ctx.drawImage(imgEl, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+          ctx.drawImage(imgEl, (w - dw) * 0.5 + ox, (h - dh) * 0.5 + oy, dw, dh);
         };
         const fProg = state.albumBlurPrev ? Math.min(1, Math.max(0, (nowMs - state.albumBlurFadeStart) / 3000)) : 1;
         const fEase = fProg < 0.5 ? 4 * fProg * fProg * fProg : 1 - Math.pow(-2 * fProg + 2, 3) / 2;
@@ -2118,9 +2122,25 @@
             state.albumBlurPrev = null;
           }
         }
+        ctx.globalCompositeOperation = 'screen';
+        const abDrift = isStage ? 0.34 : 0.28;
+        const abOrbs = [
+          { col: state.paletteCur[0], cx: 0.50 + abDrift * Math.sin(t * 0.61), cy: 0.48 + abDrift * Math.cos(t * 0.83), r: 0.56 * rBoost, a: Math.min(0.46, 0.24 + aBoost * 0.7) },
+          { col: state.paletteCur[1], cx: 0.50 + abDrift * Math.cos(t * 0.73 + 1.5), cy: 0.52 + abDrift * Math.sin(t * 0.49 + 0.9), r: 0.52 * rBoost, a: Math.min(0.40, 0.20 + aBoost * 0.65) }
+        ];
+        for (let i = 0; i < abOrbs.length; i++) {
+          const o = abOrbs[i];
+          const g = ctx.createRadialGradient(o.cx * w, o.cy * h, 0, o.cx * w, o.cy * h, o.r * w);
+          g.addColorStop(0, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, ${o.a.toFixed(2)})`);
+          g.addColorStop(0.5, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, ${(o.a * 0.32).toFixed(2)})`);
+          g.addColorStop(1, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, 0)`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.globalCompositeOperation = 'source-over';
         const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.16, w * 0.5, h * 0.5, w * 0.80);
-        vig.addColorStop(0, 'rgba(5, 5, 8, 0.10)');
-        vig.addColorStop(1, `rgba(4, 4, 8, ${Math.min(0.62, vigEdge + 0.08).toFixed(2)})`);
+        vig.addColorStop(0, 'rgba(5, 5, 8, 0.08)');
+        vig.addColorStop(1, `rgba(4, 4, 8, ${Math.min(0.60, vigEdge + 0.06).toFixed(2)})`);
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, w, h);
         return;
