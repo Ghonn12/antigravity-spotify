@@ -1181,7 +1181,8 @@
 
     const wpCss = st.wpEnabled ? `
       .agy-shell {
-        background-image: ${bgLayers} !important;
+        background-image: ${mainTheme.spotifyAmbient ? 'none' : bgLayers} !important;
+        ${mainTheme.spotifyAmbient ? 'background-color: #030305 !important;' : ''}
         background-size: cover !important;
         background-position: ${bgPosition} !important;
         background-repeat: no-repeat !important;

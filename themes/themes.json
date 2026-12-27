@@ -24,7 +24,7 @@
     "innerBorder": "1px solid rgba(255, 255, 255, 0.10)",
     "clearBackdrop": true,
     "overlayRgb": "8, 8, 12",
-    "pureBg": "radial-gradient(circle at 24% 28%, rgba(88, 28, 135, 0.36) 0%, transparent 55%), radial-gradient(circle at 78% 72%, rgba(14, 116, 144, 0.32) 0%, transparent 55%), linear-gradient(160deg, #09090d 0%, #050508 100%)",
+    "pureBg": "linear-gradient(160deg, #060609 0%, #030305 100%)",
     "bgPosition": "center center",
     "sidebarBg": "rgba(13, 13, 19, 0.54)",
     "sidebarBlur": "0px",
