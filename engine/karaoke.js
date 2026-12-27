@@ -96,6 +96,7 @@
     lastOpenWheelSign: 0,
     offsetSec: 0,
     artworkImg: null,
+    artworkImgSrc: '',
     running: false,
     playing: false,
     track: '',
@@ -415,6 +416,7 @@
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       state.artworkImg = img;
+      state.artworkImgSrc = proxyUrl;
       state.meshSleeping = false;
       let c = null;
       try {
@@ -1714,8 +1716,8 @@
   }
 
   function ensureBlurredArtCanvases() {
-    if (!state.artworkImg || !state.artworkImg.complete || state.artworkImg.naturalWidth <= 0) return null;
-    if (state.blurredArtCanvasA && state.blurredArtCanvasB && state.blurredArtSrc === state.artworkProxy) {
+    if (!state.artworkImg || !state.artworkImg.complete || state.artworkImg.naturalWidth <= 0 || !state.artworkImgSrc) return null;
+    if (state.blurredArtCanvasA && state.blurredArtCanvasB && state.blurredArtSrc === state.artworkImgSrc) {
       return { a: state.blurredArtCanvasA, b: state.blurredArtCanvasB };
     }
     const ca = document.createElement('canvas');
@@ -1753,14 +1755,14 @@
       state.blurredArtPrevB.height = 0;
       state.blurredArtPrevB = null;
     }
-    if (state.blurredArtCanvasA && state.blurredArtSrc && state.blurredArtSrc !== state.artworkProxy) {
+    if (state.blurredArtCanvasA && state.blurredArtSrc && state.blurredArtSrc !== state.artworkImgSrc) {
       state.blurredArtPrevA = state.blurredArtCanvasA;
       state.blurredArtPrevB = state.blurredArtCanvasB;
       state.blurredArtFadeStart = performance.now();
     }
     state.blurredArtCanvasA = ca;
     state.blurredArtCanvasB = cb;
-    state.blurredArtSrc = state.artworkProxy;
+    state.blurredArtSrc = state.artworkImgSrc;
     return { a: ca, b: cb };
   }
 
@@ -4724,6 +4726,7 @@
     }
     state.blurredArtSrc = '';
     state.artworkImg = null;
+    state.artworkImgSrc = '';
     state.lyricsCache = {};
     state.upNextCache = {};
     state.lastAgentSig = '';
