@@ -1865,7 +1865,7 @@
     const w = canvas.width;
     const h = canvas.height;
 
-    const elapsed = Math.min(1, Math.max(0, (nowMs - state.paletteStart) / 1800));
+    const elapsed = Math.min(1, Math.max(0, (nowMs - state.paletteStart) / 3000));
     const ease = elapsed < 0.5 ? 4 * elapsed * elapsed * elapsed : 1 - Math.pow(-2 * elapsed + 2, 3) / 2;
     for (let i = 0; i < 5; i++) {
       for (let c = 0; c < 3; c++) {
@@ -1920,7 +1920,7 @@
         const drawA = w * scaleA;
         ctx.translate(w * 0.5 + oxA, h * 0.5 + oyA);
         ctx.rotate(t * (isStage ? 0.22 : 0.16));
-        const fProg = state.blurredArtPrevA ? Math.min(1, Math.max(0, (nowMs - state.blurredArtFadeStart) / 1800)) : 1;
+        const fProg = state.blurredArtPrevA ? Math.min(1, Math.max(0, (nowMs - state.blurredArtFadeStart) / 3000)) : 1;
         const fEase = fProg < 0.5 ? 4 * fProg * fProg * fProg : 1 - Math.pow(-2 * fProg + 2, 3) / 2;
         if (state.blurredArtPrevA && fProg < 1) {
           ctx.drawImage(state.blurredArtPrevA, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
@@ -4468,7 +4468,7 @@
     state.rafId = requestAnimationFrame(loopFrame);
     if (document.hidden) return;
     const reduced = Boolean(state.reducedMotion);
-    const palTransitioning = (nowMs - state.paletteStart) < 1900 || Boolean(state.blurredArtPrevA);
+    const palTransitioning = (nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA);
     const frameInterval = palTransitioning ? 16 : (state.layout === 'stage' ? 33 : 50);
     const didTick24 = (nowMs - state.lastMeshFrame) >= frameInterval;
     if (didTick24) {
