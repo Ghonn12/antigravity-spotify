@@ -1591,6 +1591,7 @@
       }
       .agy-k-w {
         display: inline-block;
+        padding: 0 0.045em;
         transform: translate3d(0, 0, 0) scale(1);
         transform-origin: center bottom;
         transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), color 0.44s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1601,7 +1602,7 @@
       }
       .agy-k-line.active .agy-k-w.next-w {
         color: rgba(255, 255, 255, 0.64);
-        transform: translate3d(0, -1px, 0) scale(1.025);
+        transform: translate3d(0, -1px, 0) scale(1.02);
         text-shadow: 0 0 12px rgba(255, 255, 255, 0.26);
       }
       .agy-k-line.active .agy-k-w.done {
@@ -1611,7 +1612,7 @@
       }
       .agy-k-line.active .agy-k-w.now {
         color: #ffffff;
-        transform: translate3d(0, -3.5px, 0) scale(1.08);
+        transform: translate3d(0, -3.5px, 0) scale(1.06);
         text-shadow: 0 0 22px rgba(255, 255, 255, 0.92), 0 0 48px rgba(255, 255, 255, 0.52), 0 0 76px var(--agy-sp-glow, rgba(255, 255, 255, 0.46));
       }
       [data-lyric-style="neon"] .agy-k-line.active .agy-k-w.now {
@@ -1702,6 +1703,89 @@
       .agy-k-search-row:active {
         transform: scale(0.99);
       }
+      @keyframes agyAbKenBurns {
+        0% { transform: translate3d(-2.2%, -1.8%, 0) scale(1.11); }
+        25% { transform: translate3d(2.4%, -1.2%, 0) scale(1.16); }
+        50% { transform: translate3d(1.6%, 2.4%, 0) scale(1.13); }
+        75% { transform: translate3d(-2.0%, 1.6%, 0) scale(1.17); }
+        100% { transform: translate3d(-2.2%, -1.8%, 0) scale(1.11); }
+      }
+      @keyframes agyAbOrb1 {
+        0% { transform: translate3d(-16%, -12%, 0) scale(1.0); }
+        33% { transform: translate3d(18%, -6%, 0) scale(1.14); }
+        66% { transform: translate3d(8%, 16%, 0) scale(0.96); }
+        100% { transform: translate3d(-16%, -12%, 0) scale(1.0); }
+      }
+      @keyframes agyAbOrb2 {
+        0% { transform: translate3d(18%, 14%, 0) scale(1.04); }
+        33% { transform: translate3d(-14%, 18%, 0) scale(0.94); }
+        66% { transform: translate3d(-16%, -14%, 0) scale(1.12); }
+        100% { transform: translate3d(18%, 14%, 0) scale(1.04); }
+      }
+      .agy-ab-gpu {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 1;
+        display: none;
+        background: #050508;
+        contain: strict;
+        transition: opacity 0.18s ease;
+      }
+      .agy-ab-gpu.active {
+        display: block;
+      }
+      .agy-ab-slot {
+        position: absolute;
+        inset: -8%;
+        width: 116%;
+        height: 116%;
+        background-size: cover;
+        background-position: center;
+        opacity: 0;
+        transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+        will-change: transform, opacity;
+        animation: agyAbKenBurns 26s ease-in-out infinite;
+      }
+      .agy-ab-slot.visible {
+        opacity: 1;
+      }
+      .agy-ab-orb {
+        position: absolute;
+        inset: -25%;
+        width: 150%;
+        height: 150%;
+        mix-blend-mode: screen;
+        opacity: 0.44;
+        will-change: transform;
+        pointer-events: none;
+      }
+      .agy-ab-orb-1 {
+        animation: agyAbOrb1 22s ease-in-out infinite;
+      }
+      .agy-ab-orb-2 {
+        opacity: 0.36;
+        animation: agyAbOrb2 29s ease-in-out infinite;
+      }
+      .agy-ab-gpu.paused .agy-ab-slot,
+      .agy-ab-gpu.paused .agy-ab-orb {
+        animation-play-state: paused;
+      }
+      .agy-ab-dither {
+        position: absolute;
+        inset: 0;
+        opacity: 0.028;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+        background-size: 64px 64px;
+      }
+      .agy-ab-vig {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle at 50% 50%, rgba(5, 5, 8, 0.06) 22%, rgba(4, 4, 8, 0.56) 100%);
+      }
       @media (prefers-reduced-motion: reduce) {
         .agy-shell,
         #agy-notch-root,
@@ -1735,11 +1819,72 @@
         .agy-k-display-pop.open,
         .agy-k-queue-drawer.open,
         .agy-k-sync-pill.visible,
-        #agy-k-search-sheet {
+        #agy-k-search-sheet,
+        .agy-ab-slot,
+        .agy-ab-orb {
           animation: none !important;
         }
       }
     `;
+  }
+
+  function ensureAlbumBlurGpuLayer(container, id) {
+    if (!container) return null;
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.className = 'agy-ab-gpu';
+      el.innerHTML = '<div class="agy-ab-slot agy-ab-slot-a"></div><div class="agy-ab-slot agy-ab-slot-b"></div><div class="agy-ab-orb agy-ab-orb-1"></div><div class="agy-ab-orb agy-ab-orb-2"></div><div class="agy-ab-dither"></div><div class="agy-ab-vig"></div>';
+      container.appendChild(el);
+    }
+    return el;
+  }
+
+  function syncAlbumBlurGpuLayers(crossfade) {
+    const isAb = state.bgMode === 'album-blur';
+    const bgLayer = document.getElementById('agy-live-bg-layer');
+    const stageEl = document.getElementById('agy-karaoke-stage');
+    const bgGpu = bgLayer ? ensureAlbumBlurGpuLayer(bgLayer, 'agy-album-blur-bg') : null;
+    const stageGpu = stageEl ? ensureAlbumBlurGpuLayer(stageEl, 'agy-stage-album-blur-bg') : null;
+    const bgCanvas = document.getElementById('agy-spotify-mesh-canvas');
+    const stageCanvas = document.getElementById('agy-stage-mesh-canvas');
+    if (bgCanvas) bgCanvas.style.display = isAb ? 'none' : 'block';
+    if (stageCanvas) stageCanvas.style.display = isAb ? 'none' : 'block';
+    const c0 = state.paletteTo[0] || [140, 140, 160];
+    const c1 = state.paletteTo[1] || [90, 90, 120];
+    const orb1Bg = `radial-gradient(circle at 46% 48%, rgba(${c0[0]},${c0[1]},${c0[2]},0.65) 0%, rgba(${c0[0]},${c0[1]},${c0[2]},0.22) 42%, rgba(${c0[0]},${c0[1]},${c0[2]},0) 70%)`;
+    const orb2Bg = `radial-gradient(circle at 54% 52%, rgba(${c1[0]},${c1[1]},${c1[2]},0.58) 0%, rgba(${c1[0]},${c1[1]},${c1[2]},0.18) 42%, rgba(${c1[0]},${c1[1]},${c1[2]},0) 70%)`;
+    const slotNext = crossfade ? (state.abSlot === 'a' ? 'b' : 'a') : (state.abSlot || 'a');
+    if (crossfade) state.abSlot = slotNext;
+    const url = state.albumBlurDataUrl || '';
+    const paused = !state.playing && !state.bassLiveActive;
+    [bgGpu, stageGpu].forEach((gpu) => {
+      if (!gpu) return;
+      gpu.classList.toggle('active', isAb);
+      gpu.classList.toggle('paused', paused);
+      gpu.style.opacity = gpu.id === 'agy-stage-album-blur-bg'
+        ? Math.min(1, 0.30 + state.ambientOpacity * 0.70).toFixed(2)
+        : state.ambientOpacity.toFixed(2);
+      const o1 = gpu.querySelector('.agy-ab-orb-1');
+      const o2 = gpu.querySelector('.agy-ab-orb-2');
+      if (o1) o1.style.background = orb1Bg;
+      if (o2) o2.style.background = orb2Bg;
+      if (url) {
+        const sA = gpu.querySelector('.agy-ab-slot-a');
+        const sB = gpu.querySelector('.agy-ab-slot-b');
+        const activeSlot = slotNext === 'a' ? sA : sB;
+        const otherSlot = slotNext === 'a' ? sB : sA;
+        if (activeSlot) {
+          if (activeSlot.dataset.abKey !== state.albumBlurKey) {
+            activeSlot.style.backgroundImage = `url("${url}")`;
+            activeSlot.dataset.abKey = state.albumBlurKey || '';
+          }
+          activeSlot.classList.add('visible');
+        }
+        if (otherSlot) otherSlot.classList.remove('visible');
+      }
+    });
   }
 
   function applyAmbientOpacity() {
@@ -1751,6 +1896,7 @@
     if (stageCanvas) {
       stageCanvas.style.opacity = Math.min(1, 0.30 + state.ambientOpacity * 0.70).toFixed(2);
     }
+    syncAlbumBlurGpuLayers(false);
     state.meshSleeping = false;
   }
 
@@ -1827,7 +1973,7 @@
     const blurPx = Math.max(0, Math.min(28, Math.round(state.coverBlur)));
     const key = `${state.artworkImgSrc}|${blurPx}`;
     if (state.albumBlurCanvas && state.albumBlurKey === key) return state.albumBlurCanvas;
-    const size = 256;
+    const size = 512;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
@@ -1835,26 +1981,26 @@
     if (!ctx) return null;
     ctx.fillStyle = '#050508';
     ctx.fillRect(0, 0, size, size);
-    const pad = Math.round(blurPx * 1.4);
-    ctx.filter = blurPx > 0 ? `blur(${blurPx}px) saturate(1.18) brightness(0.86)` : 'saturate(1.08) brightness(0.88)';
+    const scaledBlur = Math.round(blurPx * 1.85);
+    const pad = Math.round(scaledBlur * 1.45);
+    ctx.filter = scaledBlur > 0 ? `blur(${scaledBlur}px) saturate(1.18) brightness(0.86)` : 'saturate(1.08) brightness(0.88)';
     ctx.drawImage(state.artworkImg, -pad, -pad, size + pad * 2, size + pad * 2);
     ctx.filter = 'none';
 
     const prevSrc = state.albumBlurKey ? state.albumBlurKey.split('|')[0] : '';
-    if (state.albumBlurPrev) {
-      state.albumBlurPrev.width = 0;
-      state.albumBlurPrev.height = 0;
-      state.albumBlurPrev = null;
-    }
-    if (state.albumBlurCanvas && prevSrc && prevSrc !== state.artworkImgSrc) {
-      state.albumBlurPrev = state.albumBlurCanvas;
-      state.albumBlurFadeStart = performance.now();
-    } else if (state.albumBlurCanvas) {
+    const isSongChange = Boolean(prevSrc && prevSrc !== state.artworkImgSrc);
+    if (state.albumBlurCanvas) {
       state.albumBlurCanvas.width = 0;
       state.albumBlurCanvas.height = 0;
     }
     state.albumBlurCanvas = c;
     state.albumBlurKey = key;
+    try {
+      state.albumBlurDataUrl = c.toDataURL('image/jpeg', 0.92);
+    } catch (e) {
+      state.albumBlurDataUrl = '';
+    }
+    syncAlbumBlurGpuLayers(isSongChange);
     return c;
   }
 
@@ -4837,30 +4983,36 @@
     state.rafId = requestAnimationFrame(loopFrame);
     if (document.hidden) return;
     const reduced = Boolean(state.reducedMotion);
-    const palTransitioning = (nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA) || Boolean(state.albumBlurPrev);
-    const frameInterval = (palTransitioning || state.bgMode === 'album-blur') ? 16 : (state.layout === 'stage' ? 33 : 50);
+    const isAlbumBlur = state.bgMode === 'album-blur';
+    const palTransitioning = !isAlbumBlur && ((nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA));
+    const frameInterval = isAlbumBlur ? 250 : (palTransitioning ? 16 : (state.layout === 'stage' ? 33 : 50));
     const didTick24 = (nowMs - state.lastMeshFrame) >= frameInterval;
     if (didTick24) {
       const dt = state.lastPhaseMs > 0 ? Math.min(0.12, (nowMs - state.lastPhaseMs) / 1000) : 0.033;
       state.lastPhaseMs = nowMs;
       state.lastMeshFrame = nowMs;
 
-      const bass = sampleBassEnergy(nowMs);
-      const shouldAnimate = !reduced && (state.playing || state.bassLiveActive || bass > 0.008 || palTransitioning);
+      if (isAlbumBlur) {
+        ensureAlbumBlurCanvas();
+        syncAlbumBlurGpuLayers(false);
+      } else {
+        const bass = sampleBassEnergy(nowMs);
+        const shouldAnimate = !reduced && (state.playing || state.bassLiveActive || bass > 0.008 || palTransitioning);
 
-      if (shouldAnimate || !state.meshSleeping) {
-        if (!reduced && (state.playing || state.bassLiveActive)) {
-          const speed = state.layout === 'stage'
-            ? (0.95 + bass * 1.15 + state.bassSurge * 0.75)
-            : (0.72 + bass * 0.85 + state.bassSurge * 0.45);
-          state.meshPhase += dt * speed;
+        if (shouldAnimate || !state.meshSleeping) {
+          if (!reduced && (state.playing || state.bassLiveActive)) {
+            const speed = state.layout === 'stage'
+              ? (0.95 + bass * 1.15 + state.bassSurge * 0.75)
+              : (0.72 + bass * 0.85 + state.bassSurge * 0.45);
+            state.meshPhase += dt * speed;
+          }
+          if (state.layout === 'stage') {
+            drawMeshToCanvas(document.getElementById('agy-stage-mesh-canvas'), nowMs);
+          } else {
+            drawMeshToCanvas(document.getElementById('agy-spotify-mesh-canvas'), nowMs);
+          }
+          state.meshSleeping = !shouldAnimate;
         }
-        if (state.layout === 'stage') {
-          drawMeshToCanvas(document.getElementById('agy-stage-mesh-canvas'), nowMs);
-        } else {
-          drawMeshToCanvas(document.getElementById('agy-spotify-mesh-canvas'), nowMs);
-        }
-        state.meshSleeping = !shouldAnimate;
       }
     }
     if (state.layout === 'stage' || state.layout === 'split') {
@@ -5126,6 +5278,7 @@
       delete el.dataset.agyOvHidden;
     });
     document.getElementById('agy-spotify-mesh-canvas')?.remove();
+    document.getElementById('agy-album-blur-bg')?.remove();
     document.getElementById('agy-notch-root')?.remove();
     document.getElementById('agy-dynamic-island')?.remove();
     document.getElementById('agy-island-backdrop')?.remove();
