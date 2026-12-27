@@ -1591,25 +1591,27 @@
       }
       .agy-k-w {
         display: inline-block;
+        transform: translate3d(0, 0, 0) scale(1);
         transform-origin: center bottom;
-        transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), color 0.42s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), color 0.44s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
       }
       .agy-k-line.active .agy-k-w {
         color: rgba(255, 255, 255, 0.38);
+        will-change: transform;
       }
       .agy-k-line.active .agy-k-w.next-w {
-        color: rgba(255, 255, 255, 0.62);
-        transform: translateY(-0.8px) scale(1.02);
-        text-shadow: 0 0 12px rgba(255, 255, 255, 0.24);
+        color: rgba(255, 255, 255, 0.64);
+        transform: translate3d(0, -1px, 0) scale(1.025);
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.26);
       }
       .agy-k-line.active .agy-k-w.done {
         color: rgba(255, 255, 255, 0.94);
-        transform: translateY(0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
         text-shadow: 0 0 18px rgba(255, 255, 255, 0.44);
       }
       .agy-k-line.active .agy-k-w.now {
         color: #ffffff;
-        transform: translateY(-3px) scale(1.08);
+        transform: translate3d(0, -3.5px, 0) scale(1.08);
         text-shadow: 0 0 22px rgba(255, 255, 255, 0.92), 0 0 48px rgba(255, 255, 255, 0.52), 0 0 76px var(--agy-sp-glow, rgba(255, 255, 255, 0.46));
       }
       [data-lyric-style="neon"] .agy-k-line.active .agy-k-w.now {
@@ -4842,7 +4844,7 @@
       }
     }
     if (state.layout === 'stage' || state.layout === 'split') {
-      if (state.scrollTargetTop !== null || (didTick24 && (state.playing || state.scrubPeekActive || state.draggingScrub))) {
+      if (state.playing || state.scrubPeekActive || state.draggingScrub || state.scrollTargetTop !== null) {
         updatePlaybackFrames(false);
       }
     } else if (didTick24 && (state.playing || state.bassLiveActive || state.scrubPeekActive || state.draggingScrub)) {
