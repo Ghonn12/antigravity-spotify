@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="aBg" x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14261c"/>
+      <stop offset="55%" stop-color="#0d1412"/>
+      <stop offset="100%" stop-color="#090a0d"/>
+    </linearGradient>
+    <radialGradient id="aGlow" cx="64" cy="64" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1ed760" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#1ed760" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="64" fill="url(#aBg)"/>
+  <circle cx="64" cy="64" r="46" fill="url(#aGlow)"/>
+  <circle cx="64" cy="64" r="61" stroke="rgba(30,215,96,0.34)" stroke-width="2"/>
+  <rect x="36" y="54" width="8" height="20" rx="4" fill="#e4e4e7"/>
+  <rect x="50" y="40" width="8" height="48" rx="4" fill="#1ed760"/>
+  <rect x="64" y="32" width="8" height="64" rx="4" fill="#ffffff"/>
+  <rect x="78" y="44" width="8" height="40" rx="4" fill="#1ed760"/>
+  <rect x="92" y="56" width="8" height="16" rx="4" fill="#e4e4e7"/>
+</svg>

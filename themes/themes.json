@@ -4,6 +4,8 @@
     "spotifyAmbient": true,
     "appleHig": true,
     "previewThumb": "assets/spotify-ambient-preview.svg",
+    "userAvatar": "assets/spotify-user-avatar.svg",
+    "agentAvatar": "assets/spotify-agent-avatar.svg",
     "themeGreetings": [
       "What are we working on today?",
       "Put something on and pick up where you left off.",
