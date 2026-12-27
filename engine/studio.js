@@ -936,6 +936,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem('agy_karaoke_bass_v3');
       localStorage.removeItem('agy_karaoke_ambient_opacity_v3');
       localStorage.removeItem('agy_karaoke_cover_blur_v3');
+      localStorage.removeItem('agy_karaoke_backsound_v3');
       localStorage.removeItem('agy_karaoke_queue_v3');
       localStorage.removeItem('agy_karaoke_pool_mode_v3');
       localStorage.removeItem('agy_karaoke_notch_x_v3');

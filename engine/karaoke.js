@@ -15,6 +15,7 @@
   const STORAGE_BASS_MODE = 'agy_karaoke_bass_v3';
   const STORAGE_AMB_OPACITY = 'agy_karaoke_ambient_opacity_v3';
   const STORAGE_COVER_BLUR = 'agy_karaoke_cover_blur_v3';
+  const STORAGE_BACKSOUND = 'agy_karaoke_backsound_v3';
   const STORAGE_QUEUE = 'agy_karaoke_queue_v3';
   const STORAGE_POOL_MODE = 'agy_karaoke_pool_mode_v3';
   const STORAGE_NOTCH_X = 'agy_karaoke_notch_x_v3';
@@ -85,6 +86,11 @@
     meshSleeping: false,
     ambientOpacity: 0.78,
     coverBlur: 14,
+    backsoundMode: 'off',
+    bsCtx: null,
+    bsGain: null,
+    bsSrc: null,
+    bsActiveMode: '',
     blurredArtCanvasA: null,
     blurredArtCanvasB: null,
     blurredArtPrevA: null,
@@ -214,6 +220,8 @@
       if (Number.isFinite(opSaved)) state.ambientOpacity = Math.max(0.15, Math.min(1, opSaved));
       const blurSaved = parseInt(localStorage.getItem(STORAGE_COVER_BLUR) || '14', 10);
       if (Number.isFinite(blurSaved)) state.coverBlur = Math.max(0, Math.min(28, blurSaved));
+      const bsSaved = localStorage.getItem(STORAGE_BACKSOUND);
+      if (bsSaved === 'off' || bsSaved === 'vinyl' || bsSaved === 'rain') state.backsoundMode = bsSaved;
       const qRaw = localStorage.getItem(STORAGE_QUEUE);
       if (qRaw) {
         const parsed = JSON.parse(qRaw);
@@ -250,6 +258,7 @@
       localStorage.setItem(STORAGE_BASS_MODE, state.bassMode);
       localStorage.setItem(STORAGE_AMB_OPACITY, String(state.ambientOpacity.toFixed(2)));
       localStorage.setItem(STORAGE_COVER_BLUR, String(Math.round(state.coverBlur)));
+      localStorage.setItem(STORAGE_BACKSOUND, state.backsoundMode);
       localStorage.setItem(STORAGE_OFFSET, String(state.offsetSec.toFixed(1)));
       localStorage.setItem(STORAGE_POOL_MODE, String(state.poolMode));
       if (Number.isFinite(state.notchManualRatio)) {
@@ -1835,6 +1844,88 @@
     return c;
   }
 
+  function stopBacksound() {
+    if (state.bsSrc) {
+      try { state.bsSrc.stop(); } catch (e) {}
+      try { state.bsSrc.disconnect(); } catch (e) {}
+      state.bsSrc = null;
+    }
+    if (state.bsCtx) {
+      try { state.bsCtx.close().catch(() => {}); } catch (e) {}
+      state.bsCtx = null;
+    }
+    state.bsGain = null;
+    state.bsActiveMode = '';
+  }
+
+  function syncBacksound() {
+    const want = (state.active && state.backsoundMode !== 'off' && !state.playing) ? state.backsoundMode : 'off';
+    if (want === 'off') {
+      if (state.bsGain && state.bsCtx) {
+        try {
+          const now = state.bsCtx.currentTime;
+          state.bsGain.gain.cancelScheduledValues(now);
+          state.bsGain.gain.setTargetAtTime(0.0001, now, 0.18);
+        } catch (e) {}
+      }
+      if (state.backsoundMode === 'off' || !state.active) stopBacksound();
+      return;
+    }
+    if (state.bsCtx && state.bsActiveMode === want && state.bsGain) {
+      try {
+        if (state.bsCtx.state === 'suspended') state.bsCtx.resume().catch(() => {});
+        const now = state.bsCtx.currentTime;
+        state.bsGain.gain.cancelScheduledValues(now);
+        state.bsGain.gain.setTargetAtTime(want === 'vinyl' ? 0.055 : 0.048, now, 0.25);
+      } catch (e) {}
+      return;
+    }
+    stopBacksound();
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const sr = ctx.sampleRate || 44100;
+      const len = sr * 3;
+      const buf = ctx.createBuffer(1, len, sr);
+      const ch = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.04 * white) / 1.04;
+        let sample = lastOut * 2.2;
+        if (want === 'vinyl' && Math.random() < 0.0014) {
+          sample += (Math.random() * 2 - 1) * 0.55;
+        }
+        ch[i] = Math.max(-1, Math.min(1, sample));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = want === 'vinyl' ? 'bandpass' : 'lowpass';
+      filter.frequency.value = want === 'vinyl' ? 1400 : 720;
+      filter.Q.value = want === 'vinyl' ? 0.7 : 0.5;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.setTargetAtTime(want === 'vinyl' ? 0.055 : 0.048, ctx.currentTime, 0.30);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      state.bsCtx = ctx;
+      state.bsGain = gain;
+      state.bsSrc = src;
+      state.bsActiveMode = want;
+    } catch (e) {}
+  }
+
+  function backsoundLabelText() {
+    if (state.backsoundMode === 'vinyl') return 'Vinyl';
+    if (state.backsoundMode === 'rain') return 'Lo-Fi Rain';
+    return 'Off';
+  }
+
   function stopLiveBass() {
     state.bassLiveActive = false;
     if (state.bassStream) {
@@ -3281,6 +3372,7 @@
                 <div style="display:inline-flex;align-items:center;gap:4px;">
                   <button type="button" class="agy-k-pill" data-k-act="bass-toggle" data-k-bass-btn="1" style="padding:4px 9px;font-size:11px;">${ICONS.wave}<span data-k-bass-lbl="1">Bass: Beat</span></button>
                   <button type="button" class="agy-k-pill" data-k-act="bg-cycle" data-k-bg-lbl="1" style="padding:4px 9px;font-size:11px;"></button>
+                  <button type="button" class="agy-k-pill" data-k-act="backsound-cycle" data-k-bs-btn="1" style="padding:4px 9px;font-size:11px;">Sound: <span data-k-bs-lbl="1">Off</span></button>
                   <button type="button" class="agy-k-pill" data-k-act="overview-toggle" data-di-ov-btn="1" style="padding:4px 9px;font-size:11px;">Overview</button>
                 </div>
                 <div style="display:inline-flex;align-items:center;gap:4px;">
@@ -3672,6 +3764,10 @@
     if (bassLbl) bassLbl.textContent = bassLabelText();
     const bassBtn = root.querySelector('[data-k-bass-btn]');
     if (bassBtn) bassBtn.classList.toggle('active', state.bassMode === 'live' && state.bassLiveActive);
+    const bsLbl = root.querySelector('[data-k-bs-lbl]');
+    if (bsLbl) bsLbl.textContent = backsoundLabelText();
+    const bsBtn = root.querySelector('[data-k-bs-btn]');
+    if (bsBtn) bsBtn.classList.toggle('active', state.backsoundMode !== 'off');
     const bassMsg = root.querySelector('[data-notch-bass-msg]');
     if (bassMsg) {
       bassMsg.textContent = state.bassError || '';
@@ -3814,6 +3910,12 @@
         state.bgMode = order[(order.indexOf(state.bgMode) + 1) % order.length];
         state.meshSleeping = false;
         savePrefs();
+        updateAllInPlace();
+      } else if (act === 'backsound-cycle') {
+        const order = ['off', 'vinyl', 'rain'];
+        state.backsoundMode = order[(order.indexOf(state.backsoundMode) + 1) % order.length];
+        savePrefs();
+        syncBacksound();
         updateAllInPlace();
       } else if (act === 'overview-toggle') {
         state.hideOverview = !state.hideOverview;
@@ -4012,6 +4114,10 @@
             <button type="button" class="agy-k-pill" data-k-act="bass-toggle" data-k-bass-btn="1">${ICONS.wave}<span data-k-bass-lbl="1">Bass: Beat</span></button>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:rgba(255,255,255,0.74);">Ambient Sound</span>
+            <button type="button" class="agy-k-pill" data-k-act="backsound-cycle" data-k-bs-btn="1" data-k-bs-lbl="1">Off</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:12px;color:rgba(255,255,255,0.74);">Lyric Style</span>
             <button type="button" class="agy-k-pill" data-k-act="style-cycle" data-k-style-lbl="1"></button>
           </div>
@@ -4143,6 +4249,10 @@
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span style="font-size:12px;color:rgba(255,255,255,0.72);">Bass Motion</span>
               <button type="button" class="agy-k-pill" data-k-act="bass-toggle" data-k-bass-btn="1">${ICONS.wave}<span data-k-bass-lbl="1">Bass: Beat</span></button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;color:rgba(255,255,255,0.72);">Ambient Sound</span>
+              <button type="button" class="agy-k-pill" data-k-act="backsound-cycle" data-k-bs-btn="1" data-k-bs-lbl="1">Off</button>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span style="font-size:12px;color:rgba(255,255,255,0.72);">Lyric Style</span>
@@ -4315,6 +4425,10 @@
     if (bassLbl) bassLbl.textContent = bassLabelText();
     const bassBtn = container.querySelector('[data-k-bass-btn]');
     if (bassBtn) bassBtn.classList.toggle('active', state.bassMode === 'live' && state.bassLiveActive);
+    const bsLbl = container.querySelector('[data-k-bs-lbl]');
+    if (bsLbl) bsLbl.textContent = backsoundLabelText();
+    const bsBtn = container.querySelector('[data-k-bs-btn]');
+    if (bsBtn) bsBtn.classList.toggle('active', state.backsoundMode !== 'off');
     const opPct = Math.round(state.ambientOpacity * 100);
     const opInp = container.querySelector('[data-k-amb-op]');
     if (opInp) {
@@ -4658,6 +4772,7 @@
             playNextFromQueueOrSpotify(false);
           }
           if (prevPlaying !== state.playing || prevRunning !== state.running) {
+            syncBacksound();
             updateAllInPlace();
           }
         }
@@ -4909,6 +5024,7 @@
     state.notchTapTimer = 0;
     clearTimeout(state.layoutSyncTimer);
     stopLiveBass();
+    stopBacksound();
     if (state.blurredArtCanvasA) {
       state.blurredArtCanvasA.width = 0;
       state.blurredArtCanvasA.height = 0;
