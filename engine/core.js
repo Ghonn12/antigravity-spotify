@@ -1210,52 +1210,15 @@
         background-color: transparent !important;
         background-image: none !important;
       }
-      /* Browser split-pane hole cutout: keep wallpaper & L-glass visible outside [data-browser-hole] without covering live BrowserView */
-      ${isVideoMode ? '' : `
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"]::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: 0;
-        pointer-events: none;
-        background-image: ${mainTheme.spotifyAmbient ? 'none' : bgLayers};
-        background-color: transparent;
-        background-size: cover;
-        background-position: ${bgPosition};
-        background-repeat: no-repeat;
-        clip-path: var(--agy-hole-clip, none);
-        will-change: transform;
+      /* Browser split-pane hole cutout: never cover native BrowserView, Chat pane, or Browser URL bar */
+      body[data-has-browser-hole="true"] .agy-shell::before,
+      body[data-has-browser-hole="true"] .agy-shell::after,
+      body[data-has-browser-hole="true"] .agy-shell > #agy-live-bg-layer {
+        display: none !important;
       }
-      `}
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] .browser-hole-opaque:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-pane-id]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-tiling-pane]:not([data-has-browser-hole="true"]) {
-        background: transparent !important;
+      body[data-has-browser-hole="true"] .agy-shell {
+        background-image: none !important;
         background-color: transparent !important;
-        background-image: none !important;
-      }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-main-content-header]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
-        position: relative !important;
-        z-index: 3 !important;
-        background: ${isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(11, 11, 16, 0.72)'} !important;
-        background-image: none !important;
-        border-bottom: 1px solid ${mainTheme.headerBorder || 'rgba(255, 255, 255, 0.10)'} !important;
-        opacity: 1 !important;
-        visibility: visible !important;
-      }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip] button,
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip] [role="tab"],
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip] span {
-        color: ${uiInk} !important;
-      }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
-        box-shadow: none !important;
-      }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-split-sash] {
-        background: rgba(56, 189, 248, 0.14) !important;
-        background-image: none !important;
       }
     ` : `
       .agy-shell {
