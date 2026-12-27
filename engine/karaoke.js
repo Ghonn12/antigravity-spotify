@@ -4838,7 +4838,7 @@
     if (document.hidden) return;
     const reduced = Boolean(state.reducedMotion);
     const palTransitioning = (nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA) || Boolean(state.albumBlurPrev);
-    const frameInterval = palTransitioning ? 16 : (state.layout === 'stage' ? 33 : 50);
+    const frameInterval = (palTransitioning || state.bgMode === 'album-blur') ? 16 : (state.layout === 'stage' ? 33 : 50);
     const didTick24 = (nowMs - state.lastMeshFrame) >= frameInterval;
     if (didTick24) {
       const dt = state.lastPhaseMs > 0 ? Math.min(0.12, (nowMs - state.lastPhaseMs) / 1000) : 0.033;
