@@ -1224,6 +1224,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const isVideoTab = curSt.wpMode === 'video';
       const builtInKeys = THEME_KEYS.filter((name) => {
         const th = THEMES[name] || {};
+        if (th.spotifyAmbient) return true;
         const isLive = Boolean(th.wallpaperVideo || th.mediaType === 'video');
         return isVideoTab ? isLive : !isLive;
       });
