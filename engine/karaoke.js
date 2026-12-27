@@ -1540,7 +1540,7 @@
         transform-origin: left center;
         transform: scale(0.95);
         opacity: 0.36;
-        transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.32s ease, color 0.32s ease, background 0.20s ease;
+        transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), color 0.46s ease, background 0.22s ease;
       }
       #agy-karaoke-panel .agy-k-line {
         font-size: 20px;
@@ -1571,10 +1571,15 @@
       .agy-k-w {
         display: inline-block;
         transform-origin: center bottom;
-        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease, text-shadow 0.26s ease;
+        transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), color 0.42s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
       }
       .agy-k-line.active .agy-k-w {
-        color: rgba(255, 255, 255, 0.42);
+        color: rgba(255, 255, 255, 0.38);
+      }
+      .agy-k-line.active .agy-k-w.next-w {
+        color: rgba(255, 255, 255, 0.62);
+        transform: translateY(-0.8px) scale(1.02);
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.24);
       }
       .agy-k-line.active .agy-k-w.done {
         color: rgba(255, 255, 255, 0.94);
@@ -4490,7 +4495,7 @@
         scroller.scrollTop = state.scrollTargetTop;
         state.scrollTargetTop = null;
       } else {
-        scroller.scrollTop += diff * 0.12;
+        scroller.scrollTop += diff * 0.09;
       }
     }
 
@@ -4510,6 +4515,7 @@
           for (let wi = 0; wi < words.length; wi++) {
             words[wi].classList.toggle('done', wi < wIdx);
             words[wi].classList.toggle('now', wi === wIdx);
+            words[wi].classList.toggle('next-w', wi === wIdx + 1);
           }
         }
       }
