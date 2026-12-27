@@ -1096,6 +1096,42 @@ fn query_spotify_now() -> Value {
     serde_json::json!({ "ok": true, "running": false, "playing": false })
 }
 
+fn find_synced_original_by_track(clean_track: &str, plain: &str) -> Option<(String, f64)> {
+    let anchors: Vec<String> = plain
+        .lines()
+        .map(|l| l.trim().to_ascii_lowercase())
+        .filter(|l| l.len() >= 14)
+        .take(8)
+        .collect();
+    let out = std::process::Command::new("curl")
+        .args([
+            "-sG",
+            "--max-time",
+            "6",
+            "https://lrclib.net/api/search",
+            "--data-urlencode",
+            &format!("track_name={}", clean_track),
+        ])
+        .output()
+        .ok()?;
+    let Value::Array(items) = serde_json::from_slice::<Value>(&out.stdout).ok()? else {
+        return None;
+    };
+    for it in &items {
+        let synced = it.get("syncedLyrics").and_then(|v| v.as_str()).unwrap_or("");
+        if synced.is_empty() {
+            continue;
+        }
+        let synced_low = synced.to_ascii_lowercase();
+        let matched = anchors.is_empty() || anchors.iter().any(|a| synced_low.contains(a.as_str()));
+        if matched {
+            let dur = it.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            return Some((synced.to_string(), dur));
+        }
+    }
+    None
+}
+
 fn query_lrclib_lyrics(query: &str) -> Value {
     let mut track = String::new();
     let mut artist = String::new();
@@ -1110,8 +1146,9 @@ fn query_lrclib_lyrics(query: &str) -> Value {
         }
     }
     if track.is_empty() {
-        return serde_json::json!({ "ok": false, "syncedLyrics": "", "plainLyrics": "" });
+        return serde_json::json!({ "ok": false, "syncedLyrics": "", "plainLyrics": "", "syncedDuration": 0 });
     }
+    let clean_track = track.split(" - ").next().unwrap_or(&track).trim();
     let out = std::process::Command::new("curl")
         .args([
             "-sG",
@@ -1128,13 +1165,19 @@ fn query_lrclib_lyrics(query: &str) -> Value {
         if let Ok(json) = serde_json::from_slice::<Value>(&o.stdout) {
             let synced = json.get("syncedLyrics").and_then(|v| v.as_str()).unwrap_or("");
             let plain = json.get("plainLyrics").and_then(|v| v.as_str()).unwrap_or("");
-            if !synced.is_empty() || !plain.is_empty() {
-                return serde_json::json!({ "ok": true, "syncedLyrics": synced, "plainLyrics": plain });
+            let dur = json.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            if !synced.is_empty() {
+                return serde_json::json!({ "ok": true, "syncedLyrics": synced, "plainLyrics": plain, "syncedDuration": dur });
+            }
+            if !plain.is_empty() {
+                if let Some((orig_synced, orig_dur)) = find_synced_original_by_track(clean_track, plain) {
+                    return serde_json::json!({ "ok": true, "syncedLyrics": orig_synced, "plainLyrics": plain, "syncedDuration": orig_dur });
+                }
+                return serde_json::json!({ "ok": true, "syncedLyrics": "", "plainLyrics": plain, "syncedDuration": 0 });
             }
         }
     }
     // Fallback to LRCLIB search for remastered/live/featured variants
-    let clean_track = track.split(" - ").next().unwrap_or(&track).trim();
     let search_q = if artist.is_empty() {
         clean_track.to_string()
     } else {
@@ -1164,11 +1207,17 @@ fn query_lrclib_lyrics(query: &str) -> Value {
             {
                 let synced = best.get("syncedLyrics").and_then(|v| v.as_str()).unwrap_or("");
                 let plain = best.get("plainLyrics").and_then(|v| v.as_str()).unwrap_or("");
-                return serde_json::json!({ "ok": true, "syncedLyrics": synced, "plainLyrics": plain });
+                let dur = best.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                if synced.is_empty() && !plain.is_empty() {
+                    if let Some((orig_synced, orig_dur)) = find_synced_original_by_track(clean_track, plain) {
+                        return serde_json::json!({ "ok": true, "syncedLyrics": orig_synced, "plainLyrics": plain, "syncedDuration": orig_dur });
+                    }
+                }
+                return serde_json::json!({ "ok": true, "syncedLyrics": synced, "plainLyrics": plain, "syncedDuration": dur });
             }
         }
     }
-    serde_json::json!({ "ok": false, "syncedLyrics": "", "plainLyrics": "" })
+    serde_json::json!({ "ok": false, "syncedLyrics": "", "plainLyrics": "", "syncedDuration": 0 })
 }
 
 fn is_allowed_spotify_artwork_url(url: &str) -> bool {
@@ -1429,6 +1478,7 @@ fn play_spotify_search(query: &str) -> Value {
             })
             .collect();
         let _ = std::process::Command::new("open")
+            .arg("-g")
             .arg(format!("spotify:search:{encoded}"))
             .output();
     }

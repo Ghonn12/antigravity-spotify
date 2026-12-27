@@ -553,7 +553,7 @@
       css += '}';
     }
     if (ms.holeClip) {
-      css += `body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"]::after,body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer{clip-path:${ms.holeClip}!important;}`;
+      css += `body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"]::after,body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer,body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] #agy-spotify-mesh-canvas{clip-path:${ms.holeClip}!important;}`;
     }
     if (css === window.__AGY_LAST_METRICS_CSS__) return;
     window.__AGY_LAST_METRICS_CSS__ = css;
@@ -1217,7 +1217,8 @@
         inset: 0;
         z-index: 0;
         pointer-events: none;
-        background-image: ${bgLayers};
+        background-image: ${mainTheme.spotifyAmbient ? 'none' : bgLayers};
+        background-color: transparent;
         background-size: cover;
         background-position: ${bgPosition};
         background-repeat: no-repeat;
@@ -1228,12 +1229,25 @@
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] .browser-hole-opaque:not([data-has-browser-hole="true"]),
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-pane-id]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-tiling-pane]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-main-content-header]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-tiling-pane]:not([data-has-browser-hole="true"]) {
         background: transparent !important;
         background-color: transparent !important;
         background-image: none !important;
+      }
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-main-content-header]:not([data-has-browser-hole="true"]),
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
+        position: relative !important;
+        z-index: 3 !important;
+        background: ${isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(11, 11, 16, 0.72)'} !important;
+        background-image: none !important;
+        border-bottom: 1px solid ${mainTheme.headerBorder || 'rgba(255, 255, 255, 0.10)'} !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip] button,
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip] [role="tab"],
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip] span {
+        color: ${uiInk} !important;
       }
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
         box-shadow: none !important;
@@ -2887,6 +2901,7 @@
         const t = Math.max(0, Math.round(hRect.top - shellRect.top));
         const r = Math.max(l, Math.round(hRect.right - shellRect.left));
         const b = Math.max(t, Math.round(hRect.bottom - shellRect.top));
+        delete shell.dataset.agyHoleGapEmpty;
         ms.holeClip = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
         ms.beforeClip = baseClip;
         shell.dataset.agyHoleActive = '1';
@@ -2896,6 +2911,7 @@
     }
     window.__AGY_HOLE_EL__ = null;
     delete shell.dataset.agyHoleActive;
+    delete shell.dataset.agyHoleGapEmpty;
     ms.holeClip = '';
 
     const sideBody = shell.querySelector('[data-side-panel-body="true"]');

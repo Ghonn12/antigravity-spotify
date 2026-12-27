@@ -937,7 +937,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem('agy_karaoke_ambient_opacity_v3');
       localStorage.removeItem('agy_karaoke_queue_v3');
       localStorage.removeItem('agy_karaoke_pool_mode_v3');
-      localStorage.removeItem('agy_karaoke_queue_v3');
+      localStorage.removeItem('agy_karaoke_notch_x_v3');
       localStorage.removeItem(STORAGE_TASK_VOICE_VOL);
       localStorage.removeItem(STORAGE_CUSTOM_GREETINGS);
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};

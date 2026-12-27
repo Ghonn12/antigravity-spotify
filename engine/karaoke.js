@@ -16,6 +16,7 @@
   const STORAGE_AMB_OPACITY = 'agy_karaoke_ambient_opacity_v3';
   const STORAGE_QUEUE = 'agy_karaoke_queue_v3';
   const STORAGE_POOL_MODE = 'agy_karaoke_pool_mode_v3';
+  const STORAGE_NOTCH_X = 'agy_karaoke_notch_x_v3';
 
   const DEFAULT_PALETTE = [
     [186, 74, 240],
@@ -63,6 +64,9 @@
     displayOpen: false,
     islandExpanded: false,
     notchAnchorX: null,
+    notchManualRatio: null,
+    notchDragging: false,
+    notchTapTimer: 0,
     layoutSyncTimer: 0,
     notchTab: 'nook',
     bassMode: 'beat',
@@ -206,8 +210,13 @@
         }
       }
       state.poolMode = localStorage.getItem(STORAGE_POOL_MODE) === 'true' && state.queue.length > 0;
+      const nxRaw = localStorage.getItem(STORAGE_NOTCH_X);
+      if (nxRaw !== null && nxRaw !== '') {
+        const nx = parseFloat(nxRaw);
+        if (Number.isFinite(nx) && nx >= 0 && nx <= 1) state.notchManualRatio = nx;
+      }
       const off = parseFloat(localStorage.getItem(STORAGE_OFFSET) || '0');
-      if (Number.isFinite(off)) state.offsetSec = Math.max(-2, Math.min(2, off));
+      if (Number.isFinite(off)) state.offsetSec = Math.max(-15, Math.min(15, off));
     } catch (e) {}
   }
 
@@ -230,6 +239,11 @@
       localStorage.setItem(STORAGE_AMB_OPACITY, String(state.ambientOpacity.toFixed(2)));
       localStorage.setItem(STORAGE_OFFSET, String(state.offsetSec.toFixed(1)));
       localStorage.setItem(STORAGE_POOL_MODE, String(state.poolMode));
+      if (Number.isFinite(state.notchManualRatio)) {
+        localStorage.setItem(STORAGE_NOTCH_X, state.notchManualRatio.toFixed(4));
+      } else {
+        localStorage.removeItem(STORAGE_NOTCH_X);
+      }
     } catch (e) {}
   }
 
@@ -367,9 +381,24 @@
     const bright = hslToRgb(h0, Math.min(0.94, Math.max(0.52, s0)), 0.68);
     const root = document.documentElement;
     if (!root) return;
+    const lum = (rgb) => (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+    let sumLum = 0;
+    let countLum = 0;
+    for (let i = 0; i < Math.min(4, pal.length); i++) {
+      if (pal[i]) { sumLum += lum(pal[i]); countLum++; }
+    }
+    const avgLum = countLum > 0 ? (sumLum / countLum) : lum(c0);
+    const isBright = avgLum > 0.42;
     root.style.setProperty('--agy-sp-accent', `rgb(${bright[0]}, ${bright[1]}, ${bright[2]})`);
     root.style.setProperty('--agy-sp-accent2', `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})`);
     root.style.setProperty('--agy-sp-glow', `rgba(${bright[0]}, ${bright[1]}, ${bright[2]}, 0.42)`);
+    root.style.setProperty('--agy-sp-fg', '#ffffff');
+    root.style.setProperty('--agy-sp-fg-near', 'rgba(255, 255, 255, 0.56)');
+    root.style.setProperty('--agy-sp-fg-muted', 'rgba(255, 255, 255, 0.36)');
+    root.style.setProperty('--agy-sp-fg-past', 'rgba(255, 255, 255, 0.24)');
+    root.style.setProperty('--agy-sp-line-hover', 'rgba(255, 255, 255, 0.96)');
+    if (isBright) root.setAttribute('data-agy-sp-bright', '1');
+    else root.removeAttribute('data-agy-sp-bright');
   }
 
   function extractPaletteFromArtwork(proxyUrl) {
@@ -529,7 +558,7 @@
         transition: padding-right 0.42s cubic-bezier(0.32, 0.72, 0, 1), transform 0.46s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.36s ease !important;
       }
       .agy-shell.agy-karaoke-split-mode {
-        padding-right: 400px !important;
+        padding-right: 320px !important;
         box-sizing: border-box !important;
       }
       .agy-shell.agy-karaoke-minimized {
@@ -597,6 +626,28 @@
         outline: 2px solid rgba(255, 255, 255, 0.88) !important;
         outline-offset: 2px !important;
       }
+      html[data-agy-sp-bright="1"] #agy-live-bg-layer::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background: rgba(8, 8, 12, 0.48);
+        transition: background 0.45s ease;
+      }
+      html[data-agy-sp-bright="1"] #agy-karaoke-stage::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background: rgba(8, 8, 12, 0.44);
+        transition: background 0.45s ease;
+      }
+      html[data-agy-sp-bright="1"] .agy-shell [data-main-content-body] :is(span, time, [class*="shimmer"]),
+      html[data-agy-sp-bright="1"] .agy-shell .text-muted-foreground {
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+      }
       #agy-island-backdrop {
         position: fixed;
         inset: 0;
@@ -618,6 +669,14 @@
         app-region: no-drag;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
         transition: left 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      #agy-notch-root.dragging {
+        transition: none !important;
+      }
+      #agy-notch-root.dragging #agy-notch-body {
+        cursor: grabbing !important;
+        transition: none !important;
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.78), inset 0 -1px 0 rgba(255, 255, 255, 0.30) !important;
       }
       .agy-notch-wing {
         display: block;
@@ -682,7 +741,7 @@
         border-radius: 0 0 14px 14px;
         padding: 0 10px 3px 11px;
         box-shadow: 0 10px 26px rgba(0, 0, 0, 0.64), inset 0 -1px 0 rgba(74, 222, 128, 0.50);
-        cursor: pointer;
+        cursor: grab;
       }
       #agy-notch-root[data-fit="slim"]:not([data-mode="expanded"]) #agy-notch-body {
         width: 184px;
@@ -729,6 +788,7 @@
         max-width: calc(100vw - 44px);
         border-radius: 0 0 22px 22px;
         padding: 18px 18px 14px;
+        cursor: grab;
         box-shadow: 0 26px 72px rgba(0, 0, 0, 0.84), inset 0 -1px 0 rgba(255, 255, 255, 0.12);
       }
       .agy-di-view { display: none; }
@@ -1050,7 +1110,7 @@
         position: fixed;
         top: 0;
         right: 0;
-        width: 400px;
+        width: 320px;
         height: 100vh;
         z-index: 35;
         display: flex;
@@ -1135,19 +1195,20 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        padding: 11px 14px;
+        gap: 6px;
+        padding: 10px 10px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         flex-shrink: 0;
       }
       #agy-karaoke-panel .agy-k-panel-top .agy-k-pill {
-        height: 30px;
-        padding: 0 11px;
-        font-size: 12px;
+        height: 28px;
+        padding: 0 9px;
+        gap: 4px;
+        font-size: 11.5px;
         box-sizing: border-box;
       }
       #agy-karaoke-panel .agy-k-panel-top .agy-k-pill-icon {
-        width: 30px;
+        width: 28px;
         padding: 0;
       }
       .agy-k-pill:hover {
@@ -1418,14 +1479,14 @@
         cursor: pointer;
         font-family: inherit;
         font-weight: 800;
-        letter-spacing: -0.025em;
-        line-height: 1.22;
-        font-size: clamp(24px, 2.5vw, 38px);
-        color: rgba(255, 255, 255, 0.32);
+        letter-spacing: -0.028em;
+        line-height: 1.20;
+        font-size: clamp(24px, 2.55vw, 39px);
+        color: var(--agy-sp-fg-muted, rgba(255, 255, 255, 0.28));
         transform-origin: left center;
-        transform: scale(0.94);
-        filter: blur(1.6px);
-        transition: transform 0.56s cubic-bezier(0.32, 0.72, 0, 1), filter 0.45s cubic-bezier(0.32, 0.72, 0, 1), color 0.4s ease, background 0.22s ease;
+        transform: scale(0.95);
+        opacity: 0.56;
+        transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.32s ease, color 0.32s ease, background 0.20s ease;
       }
       #agy-karaoke-panel .agy-k-line {
         font-size: 20px;
@@ -1433,28 +1494,29 @@
         margin: 2px 0;
       }
       .agy-k-line.near {
-        color: rgba(255, 255, 255, 0.50);
-        filter: blur(0.6px);
+        color: var(--agy-sp-fg-near, rgba(255, 255, 255, 0.52));
+        opacity: 0.84;
       }
       .agy-k-line.past {
-        color: rgba(255, 255, 255, 0.24);
-        filter: blur(1.8px);
+        color: var(--agy-sp-fg-past, rgba(255, 255, 255, 0.20));
+        opacity: 0.40;
       }
       .agy-k-lyrics-scroll:hover .agy-k-line {
-        filter: blur(0px);
+        opacity: 0.92;
       }
       .agy-k-line:hover {
         background: rgba(255, 255, 255, 0.10);
-        color: rgba(255, 255, 255, 0.94);
+        color: var(--agy-sp-line-hover, rgba(255, 255, 255, 0.94));
+        opacity: 1;
       }
       .agy-k-line.active {
         transform: scale(1.04) translateY(-2px);
-        filter: blur(0px) !important;
-        background-image: linear-gradient(90deg, #ffffff 0%, #ffffff var(--agy-p, 100%), rgba(255, 255, 255, 0.44) calc(var(--agy-p, 100%) + 12%), rgba(255, 255, 255, 0.34) 100%);
+        opacity: 1;
+        background-image: linear-gradient(90deg, #ffffff 0%, #ffffff var(--agy-p, 100%), rgba(255, 255, 255, 0.46) calc(var(--agy-p, 100%) + 12%), rgba(255, 255, 255, 0.34) 100%);
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
-        text-shadow: 0 0 32px rgba(255, 255, 255, 0.28);
+        text-shadow: 0 0 18px rgba(255, 255, 255, 0.65), 0 0 42px var(--agy-sp-glow, rgba(255, 255, 255, 0.34));
       }
       [data-lyric-style="neon"] .agy-k-line.active {
         background-image: linear-gradient(90deg, #ffffff 0%, var(--agy-sp-accent, #38bdf8) var(--agy-p, 100%), rgba(255, 255, 255, 0.34) calc(var(--agy-p, 100%) + 14%));
@@ -1799,35 +1861,31 @@
     if (state.bgMode === 'blur-cover') {
       const planes = ensureBlurredArtCanvases();
       if (planes) {
-        ctx.fillStyle = '#07070b';
+        ctx.fillStyle = '#040407';
         ctx.fillRect(0, 0, w, h);
-        const t = phase * (isStage ? 0.42 : 0.24);
-        const scaleA = isStage
-          ? (1.46 + 0.06 * Math.sin(t * 0.7) + bass * 0.10)
-          : (1.30 + 0.02 * Math.sin(t * 0.5));
-        const oxA = Math.sin(t * 0.65) * (w * (isStage ? 0.08 : 0.025));
-        const oyA = Math.cos(t * 0.55) * (h * (isStage ? 0.06 : 0.02));
+        const t = phase * (isStage ? 1.25 : 1.05);
+        const scaleA = (isStage ? 1.54 : 1.48) + 0.06 * Math.sin(t * 0.85) + bass * 0.10;
+        const oxA = Math.sin(t * 0.82) * (w * (isStage ? 0.13 : 0.10));
+        const oyA = Math.cos(t * 0.70) * (h * (isStage ? 0.10 : 0.08));
         ctx.save();
         const drawA = w * scaleA;
         ctx.translate(w * 0.5 + oxA, h * 0.5 + oyA);
-        if (isStage) {
-          ctx.rotate(Math.sin(t * 0.4) * 0.06);
-        }
+        ctx.rotate(Math.sin(t * 0.58) * (isStage ? 0.11 : 0.08));
         ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
         ctx.restore();
 
         ctx.globalCompositeOperation = 'screen';
         const c3 = state.paletteCur[3];
         const c0 = state.paletteCur[0];
-        const orbDrift = isStage ? 0.20 : 0.09;
-        const sp1 = ctx.createRadialGradient((0.28 + orbDrift * Math.sin(t * 0.9)) * w, (0.34 + orbDrift * Math.cos(t * 0.75)) * h, 0, 0.34 * w, 0.38 * h, 0.58 * w * rBoost);
-        sp1.addColorStop(0, `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, ${Math.min(0.56, 0.24 + aBoost).toFixed(2)})`);
+        const orbDrift = isStage ? 0.30 : 0.26;
+        const sp1 = ctx.createRadialGradient((0.46 + orbDrift * Math.sin(t * 1.05)) * w, (0.44 + orbDrift * Math.cos(t * 0.88)) * h, 0, 0.46 * w, 0.44 * h, 0.60 * w * rBoost);
+        sp1.addColorStop(0, `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, ${Math.min(0.66, 0.38 + aBoost).toFixed(2)})`);
         sp1.addColorStop(1, `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0)`);
         ctx.fillStyle = sp1;
         ctx.fillRect(0, 0, w, h);
 
-        const sp2 = ctx.createRadialGradient((0.72 - orbDrift * Math.cos(t * 0.8)) * w, (0.68 - orbDrift * Math.sin(t * 0.7)) * h, 0, 0.68 * w, 0.64 * h, 0.54 * w * rBoost);
-        sp2.addColorStop(0, `rgba(${c0[0]}, ${c0[1]}, ${c0[2]}, ${Math.min(0.48, 0.18 + aBoost * 0.9).toFixed(2)})`);
+        const sp2 = ctx.createRadialGradient((0.54 - orbDrift * Math.cos(t * 0.96)) * w, (0.56 - orbDrift * Math.sin(t * 0.82)) * h, 0, 0.54 * w, 0.56 * h, 0.56 * w * rBoost);
+        sp2.addColorStop(0, `rgba(${c0[0]}, ${c0[1]}, ${c0[2]}, ${Math.min(0.58, 0.30 + aBoost * 0.85).toFixed(2)})`);
         sp2.addColorStop(1, `rgba(${c0[0]}, ${c0[1]}, ${c0[2]}, 0)`);
         ctx.fillStyle = sp2;
         ctx.fillRect(0, 0, w, h);
@@ -1870,16 +1928,17 @@
     }
 
     const isPrism = state.bgMode === 'prism';
-    ctx.fillStyle = `rgb(${Math.round(base[0] * 0.28)}, ${Math.round(base[1] * 0.28)}, ${Math.round(base[2] * 0.34)})`;
+    ctx.fillStyle = isPrism
+      ? `rgb(${Math.round(base[0] * 0.24)}, ${Math.round(base[1] * 0.24)}, ${Math.round(base[2] * 0.30)})`
+      : '#030305';
     ctx.fillRect(0, 0, w, h);
 
-    const t = phase * (isStage ? (isPrism ? 0.86 : 0.62) : (isPrism ? 0.46 : 0.34));
-    const sw = isStage ? 0.22 : 0.11;
+    const t = phase * (isStage ? (isPrism ? 1.28 : 1.16) : (isPrism ? 1.05 : 0.96));
+    const sw = isStage ? 0.36 : 0.30;
     const blobs = [
-      { idx: 0, cx: 0.24 + sw * Math.sin(t * 1.05), cy: 0.28 + sw * Math.cos(t * 0.85), r: 0.64 * rBoost, a: Math.min(0.94, (isPrism ? 0.86 : 0.76) + aBoost) },
-      { idx: 1, cx: 0.76 + sw * Math.cos(t * 0.82), cy: 0.26 + sw * Math.sin(t * 1.12), r: 0.62 * (1 + bass * (isStage ? 0.14 : 0.06)), a: Math.min(0.92, (isPrism ? 0.80 : 0.70) + aBoost * 0.8) },
-      { idx: 2, cx: 0.52 + sw * Math.sin(t * 0.72 + 1.5), cy: 0.72 + sw * Math.cos(t * 0.96), r: 0.68 * (1 + bass * (isStage ? 0.15 : 0.06)), a: Math.min(0.88, 0.66 + aBoost * 0.75) },
-      { idx: 3, cx: 0.40 + sw * Math.cos(t * 1.18 + 2.1), cy: 0.48 + sw * Math.sin(t * 0.90), r: 0.46 * rBoost, a: Math.min(0.90, (isPrism ? 0.76 : 0.56) + aBoost) }
+      { idx: 0, cx: 0.46 + sw * Math.sin(t * 1.05), cy: 0.42 + sw * Math.cos(t * 0.82), r: (isPrism ? 0.62 : 0.56) * rBoost, a: Math.min(0.94, (isPrism ? 0.86 : 0.80) + aBoost) },
+      { idx: 1, cx: 0.54 + sw * Math.cos(t * 0.88 + 1.4), cy: 0.56 + sw * Math.sin(t * 1.12), r: (isPrism ? 0.60 : 0.52) * (1 + bass * (isStage ? 0.22 : 0.14)), a: Math.min(0.88, (isPrism ? 0.78 : 0.62) + aBoost * 0.9) },
+      { idx: 2, cx: 0.48 + sw * Math.sin(t * 0.74 + 2.8), cy: 0.52 + sw * Math.cos(t * 0.98 + 0.9), r: 0.48 * (1 + bass * (isStage ? 0.20 : 0.12)), a: Math.min(0.80, (isPrism ? 0.68 : 0.48) + aBoost * 0.8) }
     ];
 
     ctx.globalCompositeOperation = 'screen';
@@ -1888,16 +1947,16 @@
       const col = state.paletteCur[b.idx];
       const grad = ctx.createRadialGradient(b.cx * w, b.cy * h, 0, b.cx * w, b.cy * h, b.r * w);
       grad.addColorStop(0, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${b.a.toFixed(2)})`);
-      grad.addColorStop(0.5, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${(b.a * 0.36).toFixed(2)})`);
+      grad.addColorStop(0.42, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${(b.a * 0.34).toFixed(2)})`);
       grad.addColorStop(1, `rgba(${col[0]}, ${col[1]}, ${col[2]}, 0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
     }
 
     ctx.globalCompositeOperation = 'source-over';
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.15, w * 0.5, h * 0.5, w * 0.74);
-    vig.addColorStop(0, 'rgba(4, 4, 8, 0.04)');
-    vig.addColorStop(1, isPrism ? 'rgba(3, 3, 7, 0.48)' : 'rgba(3, 3, 7, 0.62)');
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.16, w * 0.5, h * 0.5, w * 0.78);
+    vig.addColorStop(0, 'rgba(3, 3, 6, 0.02)');
+    vig.addColorStop(1, `rgba(3, 3, 6, ${(isPrism ? Math.min(0.46, vigEdge) : Math.min(0.54, vigEdge + 0.06)).toFixed(2)})`);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
   }
@@ -2673,16 +2732,8 @@
     }
   }
 
-  function syncNotchPlacement() {
-    const root = document.getElementById('agy-notch-root');
-    if (!root || !state.active) return;
+  function getNotchMetrics(mode) {
     const vw = window.innerWidth || 1280;
-    const mode = notchMode();
-    if (state.layout === 'stage') {
-      root.setAttribute('data-fit', 'normal');
-      root.style.left = '50%';
-      return;
-    }
     const isSplit = state.layout === 'split';
     let sbRight = 16;
     const navEl = document.querySelector('.agy-shell aside, .agy-shell nav, .agy-shell [class*="sidebar"]');
@@ -2690,20 +2741,56 @@
       const nr = navEl.getBoundingClientRect();
       if (nr.width >= 140 && nr.width < vw * 0.45 && nr.left < 40) sbRight = Math.round(nr.right);
     }
-    const rightBound = isSplit ? Math.max(sbRight + 160, vw - 404) : (vw - 16);
+    const rightBound = isSplit ? Math.max(sbRight + 160, vw - 324) : (vw - 16);
+    const baseW = mode === 'expanded'
+      ? Math.min(488, vw - 44)
+      : (mode === 'working' ? 292 : (mode === 'ready' ? 288 : 248));
+    const halfW = mode === 'expanded'
+      ? Math.min(266, Math.floor(vw * 0.48))
+      : Math.ceil(baseW / 2) + 16;
+    const minX = halfW;
+    const expCap = (isSplit && (rightBound - halfW) > halfW) ? (rightBound - halfW) : (vw - halfW);
+    const maxX = Math.max(minX, mode === 'expanded' ? expCap : (rightBound - halfW));
+    const defaultMid = isSplit ? (sbRight + rightBound) / 2 : (vw / 2);
+    return { vw, isSplit, sbRight, rightBound, baseW, halfW, minX, maxX, defaultMid };
+  }
+
+  function resetNotchPosition() {
+    state.notchManualRatio = null;
+    savePrefs();
+    syncNotchPlacement();
+    updateNotchInPlace();
+  }
+
+  function syncNotchPlacement() {
+    const root = document.getElementById('agy-notch-root');
+    if (!root || !state.active || state.notchDragging) return;
+    const mode = notchMode();
+    if (state.layout === 'stage') {
+      root.setAttribute('data-fit', 'normal');
+      root.style.left = '50%';
+      return;
+    }
+    const { vw, isSplit, rightBound, baseW, minX, maxX, defaultMid } = getNotchMetrics(mode);
+
+    if (Number.isFinite(state.notchManualRatio)) {
+      const desiredX = state.notchManualRatio * vw;
+      const clamped = Math.max(minX, Math.min(maxX, desiredX));
+      state.notchAnchorX = clamped;
+      if (root.getAttribute('data-fit') !== 'normal') root.setAttribute('data-fit', 'normal');
+      const nextLeft = (!isSplit && Math.abs(clamped - vw / 2) < 3) ? '50%' : Math.round(clamped) + 'px';
+      if (root.style.left !== nextLeft) root.style.left = nextLeft;
+      return;
+    }
 
     if (mode === 'expanded') {
-      const halfExp = Math.min(266, Math.floor(vw * 0.48));
-      const defaultCenter = isSplit ? (sbRight + rightBound) / 2 : (vw / 2);
-      const curCenter = Number.isFinite(state.notchAnchorX) ? state.notchAnchorX : defaultCenter;
-      const expMax = (isSplit && (rightBound - halfExp) > halfExp) ? (rightBound - halfExp) : (vw - halfExp);
-      const clamped = Math.max(halfExp, Math.min(expMax, curCenter));
+      const curCenter = Number.isFinite(state.notchAnchorX) ? state.notchAnchorX : defaultMid;
+      const clamped = Math.max(minX, Math.min(maxX, curCenter));
       root.setAttribute('data-fit', 'normal');
       root.style.left = Math.round(clamped) + 'px';
       return;
     }
 
-    const baseW = mode === 'working' ? 292 : (mode === 'ready' ? 288 : 248);
     const needW = baseW + 30;
     const slimW = 184 + 30;
     const intervals = [];
@@ -2749,7 +2836,7 @@
     }
     if (rightBound > cursor) gaps.push([cursor, rightBound]);
 
-    let mid = isSplit ? (sbRight + rightBound) / 2 : (vw / 2);
+    let mid = defaultMid;
     if (!isSplit && document.body && document.body.getAttribute('data-has-browser-hole') === 'true') {
       const holeEl = document.querySelector('[data-browser-hole]:not([data-browser-hole="false"])');
       if (holeEl) {
@@ -2795,9 +2882,9 @@
     }
 
     const halfW = (fit === 'tuck' ? 70 : (fit === 'slim' ? slimW / 2 : needW / 2)) + 8;
-    const minX = halfW;
-    const maxX = Math.max(minX, rightBound - halfW);
-    targetX = Math.max(minX, Math.min(maxX, targetX));
+    const fitMinX = halfW;
+    const fitMaxX = Math.max(fitMinX, rightBound - halfW);
+    targetX = Math.max(fitMinX, Math.min(fitMaxX, targetX));
     state.notchAnchorX = targetX;
     if (root.getAttribute('data-fit') !== fit) root.setAttribute('data-fit', fit);
     const nextLeft = (!isSplit && Math.abs(targetX - vw / 2) < 3) ? '50%' : Math.round(targetX) + 'px';
@@ -2873,7 +2960,7 @@
         <svg class="agy-notch-wing agy-notch-wing-l" viewBox="0 0 16 16" preserveAspectRatio="none" aria-hidden="true">
           <path d="M 0 0 L 16 0 L 16 16 C 16 7.16 8.84 0 0 0 Z" fill="#000000"/>
         </svg>
-        <div id="agy-notch-body" tabindex="0" aria-expanded="false" aria-label="Toggle music and activity notch">
+        <div id="agy-notch-body" tabindex="0" aria-expanded="false" aria-label="Toggle music and activity notch. Drag left or right to move, double-click to center." title="Drag to move · Double-click to center · Scroll sideways to scrub">
           <div class="agy-di-view agy-di-compact">
             <div class="agy-notch-left">
               <div style="width:22px;height:22px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -2922,6 +3009,7 @@
                 <button type="button" role="tab" class="agy-notch-tab" data-k-act="notch-tab-progress" data-notch-tab-btn="progress">${ICONS.activity}<span>Progress</span></button>
               </div>
               <div style="display:inline-flex;align-items:center;gap:4px;">
+                <button type="button" class="agy-k-pill" data-k-act="notch-reset-pos" data-notch-reset-btn="1" aria-label="Reset notch to center" title="Reset notch position to center" style="display:none;padding:3px 9px;font-size:11px;">Center</button>
                 <button type="button" class="agy-k-btn" data-k-act="search-open" aria-label="Search songs" style="padding:5px;">${ICONS.search}</button>
                 <button type="button" class="agy-k-btn" data-k-act="notch-collapse" aria-label="Collapse notch" style="padding:5px;">${ICONS.chevronUp}</button>
               </div>
@@ -3055,16 +3143,23 @@
         let dragActive = false;
         let dragStartX = 0;
         let dragStartY = 0;
+        let dragOriginX = 0;
+        let dragCurX = 0;
         let dragMode = '';
-        let dragLastX = 0;
         let dragPointerId = null;
+        let lastTapAt = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+        let lastResetAt = 0;
 
         body.addEventListener('pointerdown', (e) => {
           if (e.button !== 0 || e.target.closest('button') || e.target.closest('input')) return;
+          const rr = root.getBoundingClientRect();
           dragActive = true;
           dragStartX = e.clientX;
           dragStartY = e.clientY;
-          dragLastX = e.clientX;
+          dragOriginX = rr.left + rr.width / 2;
+          dragCurX = dragOriginX;
           dragMode = '';
           dragPointerId = e.pointerId;
           try { body.setPointerCapture(e.pointerId); } catch (err) {}
@@ -3075,15 +3170,26 @@
           const dx = e.clientX - dragStartX;
           const dy = e.clientY - dragStartY;
           if (!dragMode) {
-            if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) dragMode = 'h';
-            else if (Math.abs(dy) > 10) dragMode = 'v';
-          }
-          if (dragMode === 'h') {
-            const stepX = e.clientX - dragLastX;
-            dragLastX = e.clientX;
-            if (Math.abs(stepX) > 0.5) {
-              triggerNotchScrubPeek(stepX * 0.28, false);
+            if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+              clearTimeout(state.notchTapTimer);
+              state.notchTapTimer = 0;
+              dragMode = 'move';
+              state.notchDragging = true;
+              root.classList.add('dragging');
+              root.setAttribute('data-fit', 'normal');
+            } else if (Math.abs(dy) > 10) {
+              clearTimeout(state.notchTapTimer);
+              state.notchTapTimer = 0;
+              dragMode = 'v';
             }
+          }
+          if (dragMode === 'move') {
+            const { minX, maxX, defaultMid } = getNotchMetrics(notchMode());
+            let nextX = Math.max(minX, Math.min(maxX, dragOriginX + dx));
+            if (Math.abs(nextX - defaultMid) < 12) nextX = defaultMid;
+            dragCurX = nextX;
+            state.notchAnchorX = nextX;
+            root.style.left = Math.round(nextX) + 'px';
           } else if (dragMode === 'v') {
             const clampedY = Math.max(-6, Math.min(8, dy * 0.2));
             body.style.transform = `translateY(${clampedY.toFixed(1)}px)`;
@@ -3100,8 +3206,19 @@
           }
           const dx = e.clientX - dragStartX;
           const dy = e.clientY - dragStartY;
-          if (dragMode === 'h') {
-            triggerNotchScrubPeek(0, true);
+          if (dragMode === 'move') {
+            state.notchDragging = false;
+            root.classList.remove('dragging');
+            const { vw, isSplit, defaultMid } = getNotchMetrics(notchMode());
+            if (Math.abs(dragCurX - defaultMid) < 3) {
+              state.notchManualRatio = null;
+              root.style.left = isSplit ? Math.round(defaultMid) + 'px' : '50%';
+            } else {
+              state.notchManualRatio = Math.max(0, Math.min(1, dragCurX / vw));
+              root.style.left = Math.round(dragCurX) + 'px';
+            }
+            savePrefs();
+            updateNotchInPlace();
           } else if (dragMode === 'v') {
             if (dy > 18 && !state.islandExpanded) {
               state.notchTab = state.agentState === 'running' ? 'progress' : 'nook';
@@ -3111,16 +3228,49 @@
               state.islandExpanded = false;
               updateNotchInPlace();
             }
-          } else if (Math.abs(dx) < 7 && Math.abs(dy) < 7 && !state.islandExpanded) {
-            state.notchTab = state.agentState === 'running' ? 'progress' : 'nook';
-            state.islandExpanded = true;
-            updateNotchInPlace();
+          } else if (Math.abs(dx) < 7 && Math.abs(dy) < 7) {
+            const now = Date.now();
+            if (lastTapAt && (now - lastTapAt) <= 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 16) {
+              clearTimeout(state.notchTapTimer);
+              state.notchTapTimer = 0;
+              lastTapAt = 0;
+              lastResetAt = now;
+              if (Number.isFinite(state.notchManualRatio)) {
+                resetNotchPosition();
+              }
+            } else {
+              lastTapAt = now;
+              lastTapX = e.clientX;
+              lastTapY = e.clientY;
+              if (!state.islandExpanded) {
+                clearTimeout(state.notchTapTimer);
+                state.notchTapTimer = setTimeout(() => {
+                  state.notchTapTimer = 0;
+                  if (!state.active || state.notchDragging || state.islandExpanded) return;
+                  state.notchTab = state.agentState === 'running' ? 'progress' : 'nook';
+                  state.islandExpanded = true;
+                  updateNotchInPlace();
+                }, 250);
+              }
+            }
           }
           dragMode = '';
         };
 
         body.addEventListener('pointerup', finishDrag);
         body.addEventListener('pointercancel', finishDrag);
+        body.addEventListener('dblclick', (e) => {
+          if (e.target.closest('button') || e.target.closest('input')) return;
+          if (Date.now() - lastResetAt < 400) return;
+          clearTimeout(state.notchTapTimer);
+          state.notchTapTimer = 0;
+          lastTapAt = 0;
+          if (Number.isFinite(state.notchManualRatio)) {
+            e.preventDefault();
+            lastResetAt = Date.now();
+            resetNotchPosition();
+          }
+        });
         body.addEventListener('keydown', (e) => {
           if (e.target !== body) return;
           if (e.key === 'Enter' || e.key === ' ') {
@@ -3130,9 +3280,26 @@
             }
             state.islandExpanded = !state.islandExpanded;
             updateNotchInPlace();
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            const step = (e.shiftKey ? 64 : 24) * (e.key === 'ArrowLeft' ? -1 : 1);
+            const { vw, minX, maxX } = getNotchMetrics(notchMode());
+            const rr = root.getBoundingClientRect();
+            const cur = Number.isFinite(state.notchAnchorX) ? state.notchAnchorX : (rr.left + rr.width / 2);
+            const nextX = Math.max(minX, Math.min(maxX, cur + step));
+            state.notchAnchorX = nextX;
+            state.notchManualRatio = Math.max(0, Math.min(1, nextX / vw));
+            root.setAttribute('data-fit', 'normal');
+            root.style.left = Math.round(nextX) + 'px';
+            savePrefs();
+            updateNotchInPlace();
+          } else if (e.key === 'Home' || e.key === '0') {
+            e.preventDefault();
+            resetNotchPosition();
           }
         });
       }
+      syncNotchPlacement();
     }
     updateNotchInPlace();
   }
@@ -3183,6 +3350,8 @@
     root.setAttribute('data-tab', state.notchTab);
     const notchBody = root.querySelector('#agy-notch-body');
     if (notchBody) notchBody.setAttribute('aria-expanded', mode === 'expanded' ? 'true' : 'false');
+    const resetBtn = root.querySelector('[data-notch-reset-btn]');
+    if (resetBtn) resetBtn.style.display = Number.isFinite(state.notchManualRatio) ? 'inline-flex' : 'none';
 
     let bd = document.getElementById('agy-island-backdrop');
     if (mode === 'expanded') {
@@ -3330,6 +3499,7 @@
       else if (act === 'notch-tab-upnext') { state.notchTab = 'upnext'; updateNotchInPlace(); updateUpNextViews(); }
       else if (act === 'notch-tab-progress') { state.notchTab = 'progress'; updateNotchInPlace(); }
       else if (act === 'notch-collapse') { state.islandExpanded = false; updateNotchInPlace(); }
+      else if (act === 'notch-reset-pos') { resetNotchPosition(); }
       else if (act === 'queue-drawer-toggle') {
         state.displayOpen = false;
         state.queueDrawerOpen = !state.queueDrawerOpen;
@@ -3427,13 +3597,17 @@
         savePrefs();
         updateAllInPlace();
       } else if (act === 'offset-minus') {
-        state.offsetSec = Math.max(-2, Math.round((state.offsetSec - 0.1) * 10) / 10);
+        const step = e.shiftKey ? 1.0 : 0.2;
+        state.offsetSec = Math.max(-15, Math.round((state.offsetSec - step) * 10) / 10);
         savePrefs();
         updateAllInPlace();
+        updatePlaybackFrames(true);
       } else if (act === 'offset-plus') {
-        state.offsetSec = Math.min(2, Math.round((state.offsetSec + 0.1) * 10) / 10);
+        const step = e.shiftKey ? 1.0 : 0.2;
+        state.offsetSec = Math.min(15, Math.round((state.offsetSec + step) * 10) / 10);
         savePrefs();
         updateAllInPlace();
+        updatePlaybackFrames(true);
       } else if (act === 'playpause') {
         state.playing = !state.playing;
         state.meshSleeping = false;
@@ -3952,23 +4126,29 @@
     }
 
     const pctStr = (ratio * 100).toFixed(1) + '%';
+    const elStr = fmtTime(nowSec);
+    const remStr = '-' + fmtTime(Math.max(0, state.duration - nowSec));
     [notchRoot, document.getElementById('agy-karaoke-stage'), document.getElementById('agy-karaoke-panel')].forEach((c) => {
       if (!c) return;
       const scrub = c.querySelector('[data-k-scrub-range]');
-      if (scrub) {
+      if (scrub && scrub.dataset.lastPct !== pctStr) {
+        scrub.dataset.lastPct = pctStr;
         if (!state.draggingScrub && document.activeElement !== scrub) {
           scrub.value = String(Math.round(ratio * 1000));
         }
         scrub.style.background = `linear-gradient(90deg, rgba(255,255,255,0.88) ${pctStr}, rgba(255,255,255,0.20) ${pctStr})`;
       }
       const elEl = c.querySelector('[data-k-elapsed]');
-      if (elEl) elEl.textContent = fmtTime(nowSec);
+      if (elEl && elEl.textContent !== elStr) elEl.textContent = elStr;
       const remEl = c.querySelector('[data-k-remain]');
-      if (remEl) remEl.textContent = '-' + fmtTime(Math.max(0, state.duration - nowSec));
+      if (remEl && remEl.textContent !== remStr) remEl.textContent = remStr;
     });
     if (notchRoot && !state.scrubPeekActive) {
       const rimFill = notchRoot.querySelector('[data-notch-rim-fill]');
-      if (rimFill) rimFill.style.width = (ratio * 100).toFixed(1) + '%';
+      if (rimFill && rimFill.dataset.lastPct !== pctStr) {
+        rimFill.dataset.lastPct = pctStr;
+        rimFill.style.width = pctStr;
+      }
     }
 
     const container = state.layout === 'stage'
@@ -4046,6 +4226,17 @@
     }
   }
 
+  function autoTimePlainLyrics(plain, durSec) {
+    const lines = String(plain || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return [];
+    const total = (Number.isFinite(durSec) && durSec > 10) ? durSec : Math.max(90, lines.length * 3.5);
+    const padStart = Math.min(4, total * 0.04);
+    const padEnd = Math.min(6, total * 0.06);
+    const span = Math.max(10, total - padStart - padEnd);
+    const step = span / lines.length;
+    return lines.map((text, idx) => ({ t: Number((padStart + idx * step).toFixed(2)), text }));
+  }
+
   async function fetchLyricsForCurrentTrack(key, track, artist) {
     if (state.lyricsCache[key]) {
       state.syncedLyrics = state.lyricsCache[key].synced;
@@ -4063,9 +4254,18 @@
     try {
       const res = await fetch(`${base}/spotify_lyrics?track=${encodeURIComponent(track)}&artist=${encodeURIComponent(artist)}`, { cache: 'no-store' });
       const data = await res.json();
+      const plain = String((data && data.plainLyrics) || '').trim();
+      let parsedSynced = parseLrc(data && data.syncedLyrics);
+      const syncedDur = Number((data && data.syncedDuration) || 0);
+      if (parsedSynced.length && syncedDur > 10 && state.duration > 10) {
+        const ratio = state.duration / syncedDur;
+        if (Math.abs(ratio - 1) >= 0.03 && ratio >= 0.65 && ratio <= 1.65) {
+          parsedSynced = parsedSynced.map((ln) => ({ t: Number((ln.t * ratio).toFixed(2)), text: ln.text }));
+        }
+      }
       const entry = {
-        synced: parseLrc(data && data.syncedLyrics),
-        plain: String((data && data.plainLyrics) || '').trim()
+        synced: parsedSynced.length ? parsedSynced : autoTimePlainLyrics(plain, state.duration),
+        plain
       };
       const lyrKeys = Object.keys(state.lyricsCache);
       if (lyrKeys.length >= 24) delete state.lyricsCache[lyrKeys[0]];
@@ -4089,7 +4289,7 @@
     detectAntigravityAgentStatus();
     if (state.hideOverview) syncOverviewVisibility(false);
     const nowTick = Date.now();
-    if (!state.lastLayoutCheck || (nowTick - state.lastLayoutCheck) >= 2800) {
+    if (!state.lastLayoutCheck || (nowTick - state.lastLayoutCheck) >= 4000) {
       state.lastLayoutCheck = nowTick;
       syncNotchPlacement();
       syncBottomSwitchPlacement();
@@ -4159,11 +4359,11 @@
     if (!state.active) return;
     state.rafId = requestAnimationFrame(loopFrame);
     if (document.hidden) return;
-    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const frameInterval = state.layout === 'stage' ? 38 : 50;
+    const reduced = Boolean(state.reducedMotion);
+    const frameInterval = state.layout === 'stage' ? 45 : 66;
     const didTick24 = (nowMs - state.lastMeshFrame) >= frameInterval;
     if (didTick24) {
-      const dt = state.lastPhaseMs > 0 ? Math.min(0.12, (nowMs - state.lastPhaseMs) / 1000) : 0.038;
+      const dt = state.lastPhaseMs > 0 ? Math.min(0.12, (nowMs - state.lastPhaseMs) / 1000) : 0.045;
       state.lastPhaseMs = nowMs;
       state.lastMeshFrame = nowMs;
 
@@ -4174,8 +4374,8 @@
       if (shouldAnimate || !state.meshSleeping) {
         if (!reduced && (state.playing || state.bassLiveActive)) {
           const speed = state.layout === 'stage'
-            ? (0.44 + bass * 0.68 + state.bassSurge * 0.42)
-            : (0.20 + bass * 0.24);
+            ? (0.95 + bass * 1.15 + state.bassSurge * 0.75)
+            : (0.72 + bass * 0.85 + state.bassSurge * 0.45);
           state.meshPhase += dt * speed;
         }
         if (state.layout === 'stage') {
@@ -4187,7 +4387,7 @@
       }
     }
     if (state.layout === 'stage' || state.layout === 'split') {
-      if (state.playing || state.scrubPeekActive || state.draggingScrub || state.scrollTargetTop !== null) {
+      if (state.scrollTargetTop !== null || (didTick24 && (state.playing || state.scrubPeekActive || state.draggingScrub))) {
         updatePlaybackFrames(false);
       }
     } else if (didTick24 && (state.playing || state.bassLiveActive || state.scrubPeekActive || state.draggingScrub)) {
@@ -4347,6 +4547,7 @@
     if (!state.active) {
       loadPrefs();
       state.active = true;
+      state.reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       state.meshSleeping = false;
       applyAccentCssVars(state.paletteCur);
       bindHotkeys();
@@ -4380,11 +4581,14 @@
     state.displayOpen = false;
     state.queueDrawerOpen = false;
     state.islandExpanded = false;
+    state.notchDragging = false;
     state.scrubPeekActive = false;
     state.lastRenderedShell = '';
     state.lastLyricsKey = '';
     clearTimeout(state.scrubPeekTimer);
     clearTimeout(state.scrubSeekTimer);
+    clearTimeout(state.notchTapTimer);
+    state.notchTapTimer = 0;
     clearTimeout(state.layoutSyncTimer);
     stopLiveBass();
     if (state.blurredArtCanvasA) {
@@ -4403,6 +4607,7 @@
     state.upNextCache = {};
     state.lastAgentSig = '';
     state.lastLayoutCheck = 0;
+    document.documentElement?.removeAttribute('data-agy-sp-bright');
     if (state.pollTimer) {
       clearInterval(state.pollTimer);
       state.pollTimer = null;
