@@ -1863,32 +1863,46 @@
       if (planes) {
         ctx.fillStyle = '#040407';
         ctx.fillRect(0, 0, w, h);
-        const t = phase * (isStage ? 1.25 : 1.05);
-        const scaleA = (isStage ? 1.54 : 1.48) + 0.06 * Math.sin(t * 0.85) + bass * 0.10;
-        const oxA = Math.sin(t * 0.82) * (w * (isStage ? 0.13 : 0.10));
-        const oyA = Math.cos(t * 0.70) * (h * (isStage ? 0.10 : 0.08));
+        const t = phase * (isStage ? 0.95 : 0.78);
+        const scaleA = (isStage ? 1.56 : 1.48) + 0.08 * Math.sin(t * 0.53) + bass * 0.10;
+        const oxA = Math.sin(t * 0.41) * (w * (isStage ? 0.12 : 0.09));
+        const oyA = Math.cos(t * 0.63) * (h * (isStage ? 0.14 : 0.11));
         ctx.save();
         const drawA = w * scaleA;
         ctx.translate(w * 0.5 + oxA, h * 0.5 + oyA);
-        ctx.rotate(Math.sin(t * 0.58) * (isStage ? 0.11 : 0.08));
+        ctx.rotate(t * (isStage ? 0.22 : 0.16));
         ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
         ctx.restore();
 
+        const scaleB = (isStage ? 1.64 : 1.54) + 0.09 * Math.cos(t * 0.47 + 1.2) + bass * 0.08;
+        const oxB = Math.cos(t * 0.53 + 0.8) * (w * (isStage ? 0.14 : 0.10));
+        const oyB = Math.sin(t * 0.37 + 1.7) * (h * (isStage ? 0.14 : 0.11));
+        ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        const c3 = state.paletteCur[3];
-        const c0 = state.paletteCur[0];
-        const orbDrift = isStage ? 0.30 : 0.26;
-        const sp1 = ctx.createRadialGradient((0.46 + orbDrift * Math.sin(t * 1.05)) * w, (0.44 + orbDrift * Math.cos(t * 0.88)) * h, 0, 0.46 * w, 0.44 * h, 0.60 * w * rBoost);
-        sp1.addColorStop(0, `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, ${Math.min(0.66, 0.38 + aBoost).toFixed(2)})`);
-        sp1.addColorStop(1, `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0)`);
-        ctx.fillStyle = sp1;
-        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 0.52;
+        const drawB = w * scaleB;
+        ctx.translate(w * 0.5 + oxB, h * 0.5 + oyB);
+        ctx.rotate(-t * (isStage ? 0.17 : 0.13) + 1.4);
+        ctx.drawImage(planes.b, -drawB * 0.5, -drawB * 0.5, drawB, drawB);
+        ctx.restore();
 
-        const sp2 = ctx.createRadialGradient((0.54 - orbDrift * Math.cos(t * 0.96)) * w, (0.56 - orbDrift * Math.sin(t * 0.82)) * h, 0, 0.54 * w, 0.56 * h, 0.56 * w * rBoost);
-        sp2.addColorStop(0, `rgba(${c0[0]}, ${c0[1]}, ${c0[2]}, ${Math.min(0.58, 0.30 + aBoost * 0.85).toFixed(2)})`);
-        sp2.addColorStop(1, `rgba(${c0[0]}, ${c0[1]}, ${c0[2]}, 0)`);
-        ctx.fillStyle = sp2;
-        ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'screen';
+        const orbDrift = isStage ? 0.36 : 0.30;
+        const fluidOrbs = [
+          { col: state.paletteCur[0], cx: 0.50 + orbDrift * Math.sin(t * 0.53), cy: 0.48 + orbDrift * Math.cos(t * 0.79), r: (0.54 + 0.06 * Math.sin(t * 0.61)) * rBoost, a: Math.min(0.62, 0.34 + aBoost) },
+          { col: state.paletteCur[1], cx: 0.50 + orbDrift * Math.cos(t * 0.67 + 1.3), cy: 0.50 + orbDrift * Math.sin(t * 0.43 + 0.7), r: (0.52 + 0.06 * Math.cos(t * 0.57)) * rBoost, a: Math.min(0.56, 0.28 + aBoost * 0.9) },
+          { col: state.paletteCur[2], cx: 0.48 + orbDrift * Math.sin(t * 0.41 + 2.6), cy: 0.52 + orbDrift * Math.cos(t * 0.89 + 1.1), r: (0.46 + 0.05 * Math.sin(t * 0.73)) * rBoost, a: Math.min(0.48, 0.22 + aBoost * 0.8) },
+          { col: state.paletteCur[3], cx: 0.52 + orbDrift * Math.cos(t * 0.73 + 3.9), cy: 0.46 + orbDrift * Math.sin(t * 0.59 + 2.2), r: (0.44 + 0.05 * Math.cos(t * 0.49)) * rBoost, a: Math.min(0.46, 0.20 + aBoost * 0.75) }
+        ];
+        for (let i = 0; i < fluidOrbs.length; i++) {
+          const o = fluidOrbs[i];
+          const g = ctx.createRadialGradient(o.cx * w, o.cy * h, 0, o.cx * w, o.cy * h, o.r * w);
+          g.addColorStop(0, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, ${o.a.toFixed(2)})`);
+          g.addColorStop(0.48, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, ${(o.a * 0.36).toFixed(2)})`);
+          g.addColorStop(1, `rgba(${o.col[0]}, ${o.col[1]}, ${o.col[2]}, 0)`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        }
 
         ctx.globalCompositeOperation = 'source-over';
         const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.18, w * 0.5, h * 0.5, w * 0.76);
@@ -1933,12 +1947,13 @@
       : '#030305';
     ctx.fillRect(0, 0, w, h);
 
-    const t = phase * (isStage ? (isPrism ? 1.28 : 1.16) : (isPrism ? 1.05 : 0.96));
-    const sw = isStage ? 0.36 : 0.30;
+    const t = phase * (isStage ? (isPrism ? 1.15 : 1.02) : (isPrism ? 0.92 : 0.82));
+    const sw = isStage ? 0.38 : 0.32;
     const blobs = [
-      { idx: 0, cx: 0.46 + sw * Math.sin(t * 1.05), cy: 0.42 + sw * Math.cos(t * 0.82), r: (isPrism ? 0.62 : 0.56) * rBoost, a: Math.min(0.94, (isPrism ? 0.86 : 0.80) + aBoost) },
-      { idx: 1, cx: 0.54 + sw * Math.cos(t * 0.88 + 1.4), cy: 0.56 + sw * Math.sin(t * 1.12), r: (isPrism ? 0.60 : 0.52) * (1 + bass * (isStage ? 0.22 : 0.14)), a: Math.min(0.88, (isPrism ? 0.78 : 0.62) + aBoost * 0.9) },
-      { idx: 2, cx: 0.48 + sw * Math.sin(t * 0.74 + 2.8), cy: 0.52 + sw * Math.cos(t * 0.98 + 0.9), r: 0.48 * (1 + bass * (isStage ? 0.20 : 0.12)), a: Math.min(0.80, (isPrism ? 0.68 : 0.48) + aBoost * 0.8) }
+      { idx: 0, cx: 0.50 + sw * Math.sin(t * 0.53), cy: 0.48 + sw * Math.cos(t * 0.79), r: ((isPrism ? 0.60 : 0.54) + 0.06 * Math.sin(t * 0.61)) * rBoost, a: Math.min(0.92, (isPrism ? 0.84 : 0.78) + aBoost) },
+      { idx: 1, cx: 0.50 + sw * Math.cos(t * 0.67 + 1.3), cy: 0.52 + sw * Math.sin(t * 0.43 + 0.8), r: ((isPrism ? 0.58 : 0.52) + 0.06 * Math.cos(t * 0.57)) * (1 + bass * (isStage ? 0.20 : 0.12)), a: Math.min(0.86, (isPrism ? 0.76 : 0.62) + aBoost * 0.88) },
+      { idx: 2, cx: 0.48 + sw * Math.sin(t * 0.41 + 2.6), cy: 0.50 + sw * Math.cos(t * 0.89 + 1.2), r: (0.48 + 0.05 * Math.sin(t * 0.73)) * (1 + bass * (isStage ? 0.18 : 0.10)), a: Math.min(0.76, (isPrism ? 0.66 : 0.48) + aBoost * 0.8) },
+      { idx: 3, cx: 0.52 + sw * Math.cos(t * 0.73 + 3.9), cy: 0.46 + sw * Math.sin(t * 0.59 + 2.1), r: (0.44 + 0.05 * Math.cos(t * 0.49)) * rBoost, a: Math.min(0.68, (isPrism ? 0.58 : 0.40) + aBoost * 0.75) }
     ];
 
     ctx.globalCompositeOperation = 'screen';
