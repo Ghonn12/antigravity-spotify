@@ -921,24 +921,57 @@
         justify-content: space-between;
         gap: 6px;
         flex-wrap: wrap;
-        padding: 4px 6px 3px;
-        font-size: 11px;
+        padding: 10px 6px 6px;
+        font-size: 13.5px;
         font-weight: 700;
-        color: rgba(255, 255, 255, 0.72);
+        letter-spacing: -0.01em;
+        color: #ffffff;
       }
       .agy-upnext-row {
         display: flex;
         align-items: center;
-        gap: 9px;
-        padding: 5px 7px;
-        border-radius: 10px;
+        gap: 10px;
+        padding: 6px 8px;
+        border-radius: 8px;
         transition: background 0.16s ease;
       }
       .agy-upnext-row:hover {
-        background: rgba(255, 255, 255, 0.09);
+        background: rgba(255, 255, 255, 0.08);
       }
       .agy-upnext-row.is-now {
+        background: transparent;
+      }
+      .agy-upnext-thumb {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        border-radius: 6px;
+        overflow: hidden;
+        flex-shrink: 0;
         background: rgba(255, 255, 255, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .agy-upnext-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .agy-upnext-thumb-play {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.52);
+        color: #ffffff;
+        opacity: 0;
+        transition: opacity 0.14s ease;
+      }
+      .agy-upnext-row:hover .agy-upnext-thumb-play {
+        opacity: 1;
       }
       .agy-k-pill:disabled {
         opacity: 0.42;
@@ -1117,7 +1150,7 @@
         z-index: 35;
         display: flex;
         flex-direction: column;
-        background: linear-gradient(180deg, rgba(10, 10, 16, 0.78) 0%, rgba(8, 8, 13, 0.90) 100%);
+        background: linear-gradient(180deg, rgba(18, 18, 20, 0.94) 0%, rgba(12, 12, 14, 0.97) 100%);
         border-left: 1px solid rgba(255, 255, 255, 0.10);
         color: #f4f4f5;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
@@ -2308,16 +2341,33 @@
     const phArt = assetUrl('assets/apple-hig-music-placeholder.svg');
     const curKey = currentTrackItemKey();
     const curInPool = Boolean(curKey && state.queue.some((q) => trackItemKey(q) === curKey));
-    const renderThumb = (art) => {
+    const renderThumb = (art, showPlay) => {
       const src = art || phArt;
-      return src
-        ? `<img src="${esc(src)}" alt="" style="width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;" />`
-        : `<div style="width:34px;height:34px;border-radius:7px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ICONS.music}</div>`;
+      const inner = src
+        ? `<img src="${esc(src)}" alt="" />`
+        : `${ICONS.music}`;
+      return `<div class="agy-upnext-thumb">${inner}${showPlay ? `<span class="agy-upnext-thumb-play">${ICONS.play}</span>` : ''}</div>`;
     };
+
+    if (state.running && state.track) {
+      parts.push(`<div class="agy-upnext-sec" style="padding-top:4px;"><span>Now playing</span></div>`);
+      parts.push(`
+        <div class="agy-upnext-row is-now">
+          <div class="agy-upnext-play" style="cursor:default;">
+            ${renderThumb(coverSrc(), false)}
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:13.5px;font-weight:600;color:#1ed760;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(state.track)}</div>
+              <div style="font-size:12px;color:rgba(255,255,255,0.68);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(state.artist || 'Spotify')}</div>
+            </div>
+          </div>
+          ${!curInPool ? `<button type="button" class="agy-k-pill" data-k-act="pool-save-current" aria-label="Save playing track to queue" style="padding:3px 8px;font-size:10.5px;flex-shrink:0;">${ICONS.plus}<span>Save</span></button>` : ''}
+        </div>
+      `);
+    }
 
     parts.push(`
       <div class="agy-upnext-sec">
-        <span>Shuffle Pool (${state.queue.length})</span>
+        <span>Next up${state.queue.length ? ` (${state.queue.length})` : ''}</span>
         <div style="display:inline-flex;align-items:center;gap:4px;">
           <button type="button" class="agy-k-pill${state.poolMode ? ' active' : ''}" data-k-act="pool-mode-toggle" ${state.queue.length ? '' : 'disabled'} aria-pressed="${state.poolMode ? 'true' : 'false'}" style="padding:2px 8px;font-size:10.5px;">${state.poolMode ? 'Loop: On' : 'Loop: Off'}</button>
           <button type="button" class="agy-k-pill active" data-k-act="pool-shuffle-play" ${state.queue.length ? '' : 'disabled'} aria-label="Shuffle play saved pool" style="padding:2px 8px;font-size:10.5px;">${ICONS.shuffle}<span>Shuffle</span></button>
@@ -2325,18 +2375,6 @@
         </div>
       </div>
     `);
-
-    if (state.running && state.track && !curInPool) {
-      parts.push(`
-        <button type="button" class="agy-upnext-mini-bar" data-k-act="pool-save-current" style="width:100%;margin:2px 0 4px;cursor:pointer;text-align:left;font-family:inherit;">
-          <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1;">
-            <span style="display:inline-flex;opacity:0.8;flex-shrink:0;">${ICONS.plus}</span>
-            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Save playing: ${esc(state.track)}</span>
-          </span>
-          <span style="font-size:10px;color:rgba(255,255,255,0.68);flex-shrink:0;">Add</span>
-        </button>
-      `);
-    }
 
     if (state.queue.length > 0) {
       state.queue.forEach((it, idx) => {
@@ -2346,32 +2384,32 @@
         parts.push(`
           <div class="agy-upnext-row${isNow ? ' is-now' : ''}">
             <button type="button" class="agy-upnext-play" data-k-act="queue-play" data-q-idx="${idx}">
-              ${renderThumb(it.artwork)}
+              ${renderThumb(it.artwork, true)}
               <div style="min-width:0;flex:1;">
-                <div style="font-size:12.5px;font-weight:600;color:${isNow ? 'var(--agy-sp-accent, #4ade80)' : '#ffffff'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.track)}</div>
-                <div style="font-size:11px;color:rgba(255,255,255,0.64);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.artist)}</div>
+                <div style="font-size:13.5px;font-weight:600;color:${isNow ? '#1ed760' : '#ffffff'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.track)}</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(it.artist)}</div>
               </div>
-              <span style="font-size:10.5px;color:${isNow ? 'var(--agy-sp-accent, #4ade80)' : 'rgba(255,255,255,0.60)'};font-variant-numeric:tabular-nums;flex-shrink:0;">${isPlay ? 'Playing...' : (isNow ? 'Now' : fmtTime(it.duration))}</span>
+              <span style="font-size:11px;color:${isNow ? '#1ed760' : 'rgba(255,255,255,0.52)'};font-variant-numeric:tabular-nums;flex-shrink:0;">${isPlay ? 'Playing...' : (isNow ? 'Now' : fmtTime(it.duration))}</span>
             </button>
-            <button type="button" class="agy-k-btn" data-k-act="queue-remove" data-q-idx="${idx}" aria-label="Remove from shuffle pool" style="padding:5px;flex-shrink:0;">${ICONS.x}</button>
+            <button type="button" class="agy-k-btn" data-k-act="queue-remove" data-q-idx="${idx}" aria-label="Remove from queue" style="padding:5px;flex-shrink:0;">${ICONS.x}</button>
           </div>
         `);
       });
     } else {
-      parts.push(`<div style="padding:10px 8px 12px;text-align:center;font-size:11.5px;color:rgba(255,255,255,0.64);line-height:1.45;">No saved tracks yet. Tap Add track or press Cmd+Shift+S to build a shuffle pool.</div>`);
+      parts.push(`<div style="padding:10px 8px 12px;text-align:center;font-size:11.5px;color:rgba(255,255,255,0.64);line-height:1.45;">No saved tracks yet. Tap Add track or press Cmd+Shift+S to build a queue.</div>`);
     }
 
     const moreTitle = state.album
-      ? `More from ${state.album}`
-      : (state.artist ? `More by ${state.artist}` : 'Related tracks');
-    parts.push(`<div class="agy-upnext-sec" style="margin-top:4px;"><span>${esc(moreTitle)}</span></div>`);
+      ? `Next from: ${state.album}`
+      : (state.artist ? `Next from: ${state.artist}` : 'Next from Spotify');
+    parts.push(`<div class="agy-upnext-sec" style="margin-top:6px;"><span>${esc(moreTitle)}</span></div>`);
 
     if (!state.running && !state.upNextItems.length) {
       parts.push(`<div style="padding:12px 8px;text-align:center;font-size:12px;color:rgba(255,255,255,0.62);">Start a track on Spotify, or use Search to add songs.</div>`);
     } else if (state.upNextLoading) {
       parts.push(`<div style="padding:12px 8px;text-align:center;font-size:12px;color:rgba(255,255,255,0.64);">Loading related tracks...</div>`);
     } else if (!state.upNextItems.length) {
-      parts.push(`<div style="padding:12px 8px;text-align:center;font-size:12px;color:rgba(255,255,255,0.62);">No related tracks found. Use Search to add songs to your pool.</div>`);
+      parts.push(`<div style="padding:12px 8px;text-align:center;font-size:12px;color:rgba(255,255,255,0.62);">No related tracks found. Use Search to add songs to your queue.</div>`);
     } else {
       state.upNextItems.forEach((it, idx) => {
         const k = trackItemKey(it);
@@ -2380,14 +2418,14 @@
         parts.push(`
           <div class="agy-upnext-row">
             <button type="button" class="agy-upnext-play" data-k-act="upnext-play" data-u-idx="${idx}">
-              ${renderThumb(it.artwork)}
+              ${renderThumb(it.artwork, true)}
               <div style="min-width:0;flex:1;">
-                <div style="font-size:12.5px;font-weight:600;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.track)}</div>
-                <div style="font-size:11px;color:rgba(255,255,255,0.64);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.artist)}</div>
+                <div style="font-size:13.5px;font-weight:600;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.track)}</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${esc(it.artist)}</div>
               </div>
-              <span style="font-size:10.5px;color:rgba(255,255,255,0.60);font-variant-numeric:tabular-nums;flex-shrink:0;">${isPlay ? 'Playing...' : fmtTime(it.duration)}</span>
+              <span style="font-size:11px;color:rgba(255,255,255,0.52);font-variant-numeric:tabular-nums;flex-shrink:0;">${isPlay ? 'Playing...' : fmtTime(it.duration)}</span>
             </button>
-            <button type="button" class="agy-k-pill${inQ ? ' active' : ''}" data-k-act="upnext-add" data-u-idx="${idx}" aria-label="${inQ ? 'Remove from shuffle pool' : 'Add to shuffle pool'}" style="padding:3px 7px;font-size:10.5px;flex-shrink:0;">${inQ ? `${ICONS.check}<span>Added</span>` : ICONS.plus}</button>
+            <button type="button" class="agy-k-pill${inQ ? ' active' : ''}" data-k-act="upnext-add" data-u-idx="${idx}" aria-label="${inQ ? 'Remove from queue' : 'Add to queue'}" style="padding:3px 7px;font-size:10.5px;flex-shrink:0;">${inQ ? `${ICONS.check}<span>Added</span>` : ICONS.plus}</button>
           </div>
         `);
       });
