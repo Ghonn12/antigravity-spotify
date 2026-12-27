@@ -16,6 +16,7 @@
   const STORAGE_AMB_OPACITY = 'agy_karaoke_ambient_opacity_v3';
   const STORAGE_COVER_BLUR = 'agy_karaoke_cover_blur_v3';
   const STORAGE_BACKSOUND = 'agy_karaoke_backsound_v3';
+  const STORAGE_TRACK_OFFSETS = 'agy_karaoke_track_offsets_v3';
   const STORAGE_QUEUE = 'agy_karaoke_queue_v3';
   const STORAGE_POOL_MODE = 'agy_karaoke_pool_mode_v3';
   const STORAGE_NOTCH_X = 'agy_karaoke_notch_x_v3';
@@ -108,6 +109,7 @@
     wheelLockUntil: 0,
     lastOpenWheelSign: 0,
     offsetSec: 0,
+    trackOffsets: {},
     artworkImg: null,
     artworkImgSrc: '',
     running: false,
@@ -237,6 +239,13 @@
       }
       const off = parseFloat(localStorage.getItem(STORAGE_OFFSET) || '0');
       if (Number.isFinite(off)) state.offsetSec = Math.max(-15, Math.min(15, off));
+      const toRaw = localStorage.getItem(STORAGE_TRACK_OFFSETS);
+      if (toRaw) {
+        const parsedTo = JSON.parse(toRaw);
+        if (parsedTo && typeof parsedTo === 'object' && !Array.isArray(parsedTo)) {
+          state.trackOffsets = parsedTo;
+        }
+      }
     } catch (e) {}
   }
 
@@ -260,6 +269,9 @@
       localStorage.setItem(STORAGE_COVER_BLUR, String(Math.round(state.coverBlur)));
       localStorage.setItem(STORAGE_BACKSOUND, state.backsoundMode);
       localStorage.setItem(STORAGE_OFFSET, String(state.offsetSec.toFixed(1)));
+      const toKeys = Object.keys(state.trackOffsets || {});
+      if (toKeys.length > 60) delete state.trackOffsets[toKeys[0]];
+      localStorage.setItem(STORAGE_TRACK_OFFSETS, JSON.stringify(state.trackOffsets || {}));
       localStorage.setItem(STORAGE_POOL_MODE, String(state.poolMode));
       if (Number.isFinite(state.notchManualRatio)) {
         localStorage.setItem(STORAGE_NOTCH_X, state.notchManualRatio.toFixed(4));
@@ -3939,12 +3951,20 @@
       } else if (act === 'offset-minus') {
         const step = e.shiftKey ? 1.0 : 0.2;
         state.offsetSec = Math.max(-15, Math.round((state.offsetSec - step) * 10) / 10);
+        if (state.trackKey) {
+          if (state.offsetSec === 0) delete state.trackOffsets[state.trackKey];
+          else state.trackOffsets[state.trackKey] = state.offsetSec;
+        }
         savePrefs();
         updateAllInPlace();
         updatePlaybackFrames(true);
       } else if (act === 'offset-plus') {
         const step = e.shiftKey ? 1.0 : 0.2;
         state.offsetSec = Math.min(15, Math.round((state.offsetSec + step) * 10) / 10);
+        if (state.trackKey) {
+          if (state.offsetSec === 0) delete state.trackOffsets[state.trackKey];
+          else state.trackOffsets[state.trackKey] = state.offsetSec;
+        }
         savePrefs();
         updateAllInPlace();
         updatePlaybackFrames(true);
@@ -4762,6 +4782,8 @@
           state.track = data.track;
           state.artist = data.artist || '';
           state.album = data.album || '';
+          const savedOff = Number(state.trackOffsets && state.trackOffsets[key]);
+          state.offsetSec = Number.isFinite(savedOff) ? Math.max(-15, Math.min(15, savedOff)) : 0;
           state.manualScrollUntil = 0;
           state.autoAdvanceKey = '';
           fetchLyricsForCurrentTrack(key, state.track, state.artist);
