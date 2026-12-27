@@ -343,36 +343,41 @@
   }
 
   function buildLuminousPalette(rawSamples) {
-    let avgSpread = 0;
-    for (let i = 1; i < rawSamples.length; i++) {
-      const a = rawSamples[0];
-      const b = rawSamples[i];
-      avgSpread += Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    const hsls = rawSamples.map((rgb) => rgbToHsl(rgb[0], rgb[1], rgb[2]));
+    let bestIdx = 0;
+    let bestScore = -1;
+    for (let i = 0; i < hsls.length; i++) {
+      const [, s, l] = hsls[i];
+      const lWeight = 1 - Math.abs(l - 0.48) * 1.1;
+      const score = s * Math.max(0.15, lWeight);
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
     }
-    avgSpread /= Math.max(1, rawSamples.length - 1);
+    const [bestH, bestS, bestL] = hsls[bestIdx] || [0, 0, 0.2];
+    const isMonochrome = bestS < 0.14;
 
-    if (avgSpread < 52) {
-      const base = rawSamples[2] || rawSamples[0];
-      const [h, s, l] = rgbToHsl(base[0], base[1], base[2]);
-      const baseS = s < 0.12 ? 0.52 : Math.min(0.95, Math.max(0.58, s * 1.45));
-      const baseH = s < 0.12 ? 0.62 : h;
+    if (isMonochrome) {
       return [
-        hslToRgb(baseH - 0.045, Math.min(0.96, baseS * 1.05), 0.56),
-        hslToRgb(baseH + 0.095, Math.min(0.92, baseS * 0.96), 0.44),
-        hslToRgb(baseH - 0.115, Math.min(0.88, baseS * 0.90), 0.28),
-        hslToRgb(baseH + 0.035, Math.min(0.98, baseS), 0.62),
-        hslToRgb(baseH, Math.min(0.65, baseS * 0.65), Math.min(0.11, Math.max(0.06, l * 0.25)))
+        hslToRgb(bestH, 0.06, 0.44),
+        hslToRgb(bestH, 0.05, 0.30),
+        hslToRgb(bestH, 0.04, 0.20),
+        hslToRgb(bestH, 0.08, 0.56),
+        hslToRgb(bestH, 0.04, 0.07)
       ];
     }
 
-    return rawSamples.map((rgb, idx) => {
-      const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+    return hsls.map(([h, s, l], idx) => {
+      const useH = s < 0.14 ? bestH : h;
+      const useS = s < 0.14 ? Math.min(0.88, Math.max(0.46, bestS * 0.92)) : Math.min(0.95, Math.max(0.48, s * 1.45));
       if (idx === 4) {
-        return hslToRgb(h, Math.min(0.6, s * 0.8), 0.09);
+        return hslToRgb(useH, Math.min(0.60, useS * 0.65), Math.min(0.11, Math.max(0.06, bestL * 0.22)));
       }
-      const boostedS = Math.min(0.94, Math.max(0.42, s * 1.9));
-      const targetL = idx === 3 ? Math.min(0.60, Math.max(0.36, l * 1.15)) : Math.min(0.52, Math.max(0.22, l * 0.95));
-      return hslToRgb(h, boostedS, targetL);
+      const targetL = idx === 3
+        ? Math.min(0.56, Math.max(0.32, l * 0.95))
+        : Math.min(0.48, Math.max(0.20, l * 0.85));
+      return hslToRgb(useH, useS, targetL);
     });
   }
 
