@@ -410,7 +410,6 @@
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       state.artworkImg = img;
-      state.blurredArtSrc = '';
       state.meshSleeping = false;
       let c = null;
       try {
@@ -1741,8 +1740,14 @@
       state.blurredArtPrevA.height = 0;
       state.blurredArtPrevA = null;
     }
+    if (state.blurredArtPrevB) {
+      state.blurredArtPrevB.width = 0;
+      state.blurredArtPrevB.height = 0;
+      state.blurredArtPrevB = null;
+    }
     if (state.blurredArtCanvasA && state.blurredArtSrc && state.blurredArtSrc !== state.artworkProxy) {
       state.blurredArtPrevA = state.blurredArtCanvasA;
+      state.blurredArtPrevB = state.blurredArtCanvasB;
       state.blurredArtFadeStart = performance.now();
     }
     state.blurredArtCanvasA = ca;
@@ -1915,17 +1920,12 @@
         const drawA = w * scaleA;
         ctx.translate(w * 0.5 + oxA, h * 0.5 + oyA);
         ctx.rotate(t * (isStage ? 0.22 : 0.16));
-        if (state.blurredArtPrevA) {
-          const fProg = Math.min(1, Math.max(0, (nowMs - state.blurredArtFadeStart) / 1350));
-          const fEase = fProg < 0.5 ? 4 * fProg * fProg * fProg : 1 - Math.pow(-2 * fProg + 2, 3) / 2;
+        const fProg = state.blurredArtPrevA ? Math.min(1, Math.max(0, (nowMs - state.blurredArtFadeStart) / 1500)) : 1;
+        const fEase = fProg < 0.5 ? 4 * fProg * fProg * fProg : 1 - Math.pow(-2 * fProg + 2, 3) / 2;
+        if (state.blurredArtPrevA && fProg < 1) {
           ctx.drawImage(state.blurredArtPrevA, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
           ctx.globalAlpha = fEase;
           ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
-          if (fProg >= 1) {
-            state.blurredArtPrevA.width = 0;
-            state.blurredArtPrevA.height = 0;
-            state.blurredArtPrevA = null;
-          }
         } else {
           ctx.drawImage(planes.a, -drawA * 0.5, -drawA * 0.5, drawA, drawA);
         }
@@ -1936,12 +1936,29 @@
         const oyB = Math.sin(t * 0.37 + 1.7) * (h * (isStage ? 0.14 : 0.11));
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        ctx.globalAlpha = 0.52;
         const drawB = w * scaleB;
         ctx.translate(w * 0.5 + oxB, h * 0.5 + oyB);
         ctx.rotate(-t * (isStage ? 0.17 : 0.13) + 1.4);
-        ctx.drawImage(planes.b, -drawB * 0.5, -drawB * 0.5, drawB, drawB);
+        if (state.blurredArtPrevB && fProg < 1) {
+          ctx.globalAlpha = 0.52 * (1 - fEase);
+          ctx.drawImage(state.blurredArtPrevB, -drawB * 0.5, -drawB * 0.5, drawB, drawB);
+          ctx.globalAlpha = 0.52 * fEase;
+          ctx.drawImage(planes.b, -drawB * 0.5, -drawB * 0.5, drawB, drawB);
+        } else {
+          ctx.globalAlpha = 0.52;
+          ctx.drawImage(planes.b, -drawB * 0.5, -drawB * 0.5, drawB, drawB);
+        }
         ctx.restore();
+        if (state.blurredArtPrevA && fProg >= 1) {
+          state.blurredArtPrevA.width = 0;
+          state.blurredArtPrevA.height = 0;
+          state.blurredArtPrevA = null;
+          if (state.blurredArtPrevB) {
+            state.blurredArtPrevB.width = 0;
+            state.blurredArtPrevB.height = 0;
+            state.blurredArtPrevB = null;
+          }
+        }
 
         ctx.globalCompositeOperation = 'screen';
         const orbDrift = isStage ? 0.36 : 0.30;
