@@ -604,8 +604,7 @@
         box-sizing: border-box !important;
       }
       .agy-shell.agy-karaoke-minimized {
-        transform: scale(0.94) !important;
-        opacity: 0.25 !important;
+        opacity: 0 !important;
         pointer-events: none !important;
       }
       @keyframes agyVinylSpin {
@@ -1204,11 +1203,20 @@
         z-index: 60;
         display: flex;
         flex-direction: column;
-        background: #06060a;
+        background: transparent;
         color: #ffffff;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
         overflow: hidden;
-        animation: agyStageIn 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s ease;
+        will-change: opacity;
+      }
+      #agy-karaoke-stage.agy-stage-visible {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
       }
       .agy-k-stage-mesh {
         position: absolute;
@@ -1234,9 +1242,11 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 10px 24px 8px;
+        padding: 40px 24px 8px;
         flex-shrink: 0;
-        opacity: 0.62;
+        opacity: 0.78;
+        -webkit-app-region: no-drag;
+        app-region: no-drag;
         transition: opacity 0.28s cubic-bezier(0.32, 0.72, 0, 1);
       }
       .agy-k-topbar:hover,
@@ -1244,6 +1254,8 @@
         opacity: 1;
       }
       .agy-k-pill {
+        -webkit-app-region: no-drag;
+        app-region: no-drag;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1559,9 +1571,10 @@
         font-size: clamp(24px, 2.55vw, 39px);
         color: var(--agy-sp-fg-muted, rgba(255, 255, 255, 0.24));
         transform-origin: left center;
-        transform: scale(0.95);
+        transform: translate3d(0, 0, 0) scale(0.95);
+        backface-visibility: hidden;
         opacity: 0.36;
-        transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), color 0.46s ease, background 0.22s ease;
+        transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), color 0.36s ease, background 0.22s ease;
       }
       #agy-karaoke-panel .agy-k-line {
         font-size: 20px;
@@ -1585,7 +1598,7 @@
         opacity: 1;
       }
       .agy-k-line.active {
-        transform: scale(1.04) translateY(-2px);
+        transform: translate3d(0, -2px, 0) scale(1.04);
         opacity: 1;
         color: #ffffff;
       }
@@ -1594,34 +1607,33 @@
         padding: 0 0.045em;
         transform: translate3d(0, 0, 0) scale(1);
         transform-origin: center bottom;
-        transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), color 0.44s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+        backface-visibility: hidden;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
       }
       .agy-k-line.active .agy-k-w {
-        color: rgba(255, 255, 255, 0.38);
+        color: transparent;
+        background-image: linear-gradient(90deg, #ffffff 0%, #ffffff var(--w-p, 0%), rgba(255, 255, 255, 0.36) calc(var(--w-p, 0%) + 14%), rgba(255, 255, 255, 0.36) 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
         will-change: transform;
       }
       .agy-k-line.active .agy-k-w.next-w {
-        color: rgba(255, 255, 255, 0.64);
-        transform: translate3d(0, -1px, 0) scale(1.02);
-        text-shadow: 0 0 12px rgba(255, 255, 255, 0.26);
+        transform: translate3d(0, -0.5px, 0) scale(1.008);
       }
       .agy-k-line.active .agy-k-w.done {
-        color: rgba(255, 255, 255, 0.94);
+        --w-p: 100%;
         transform: translate3d(0, 0, 0) scale(1);
-        text-shadow: 0 0 18px rgba(255, 255, 255, 0.44);
       }
       .agy-k-line.active .agy-k-w.now {
-        color: #ffffff;
-        transform: translate3d(0, -3.5px, 0) scale(1.06);
-        text-shadow: 0 0 22px rgba(255, 255, 255, 0.92), 0 0 48px rgba(255, 255, 255, 0.52), 0 0 76px var(--agy-sp-glow, rgba(255, 255, 255, 0.46));
+        transform: translate3d(0, -1.8px, 0) scale(1.028);
+        filter: drop-shadow(0 0 10px var(--agy-sp-glow, rgba(255, 255, 255, 0.36)));
       }
       [data-lyric-style="neon"] .agy-k-line.active .agy-k-w.now {
-        color: #ffffff;
-        text-shadow: 0 0 22px #ffffff, 0 0 48px var(--agy-sp-accent, #38bdf8), 0 0 82px var(--agy-sp-glow, rgba(56, 189, 248, 0.65));
+        filter: drop-shadow(0 0 12px var(--agy-sp-accent, #38bdf8));
       }
       [data-lyric-style="minimal"] .agy-k-line.active .agy-k-w.now {
         transform: none;
-        text-shadow: none;
+        filter: none;
       }
       [data-lyric-style="minimal"] .agy-k-line {
         filter: none !important;
@@ -1704,23 +1716,23 @@
         transform: scale(0.99);
       }
       @keyframes agyAbKenBurns {
-        0% { transform: translate3d(-2.2%, -1.8%, 0) scale(1.11); }
-        25% { transform: translate3d(2.4%, -1.2%, 0) scale(1.16); }
-        50% { transform: translate3d(1.6%, 2.4%, 0) scale(1.13); }
-        75% { transform: translate3d(-2.0%, 1.6%, 0) scale(1.17); }
-        100% { transform: translate3d(-2.2%, -1.8%, 0) scale(1.11); }
+        0% { transform: translate3d(-6.5%, -5.0%, 0) scale(1.16) rotate(-1.6deg); }
+        25% { transform: translate3d(6.5%, -3.5%, 0) scale(1.26) rotate(1.8deg); }
+        50% { transform: translate3d(4.5%, 6.5%, 0) scale(1.18) rotate(-1.2deg); }
+        75% { transform: translate3d(-5.5%, 5.0%, 0) scale(1.25) rotate(1.5deg); }
+        100% { transform: translate3d(-6.5%, -5.0%, 0) scale(1.16) rotate(-1.6deg); }
       }
       @keyframes agyAbOrb1 {
-        0% { transform: translate3d(-16%, -12%, 0) scale(1.0); }
-        33% { transform: translate3d(18%, -6%, 0) scale(1.14); }
-        66% { transform: translate3d(8%, 16%, 0) scale(0.96); }
-        100% { transform: translate3d(-16%, -12%, 0) scale(1.0); }
+        0% { transform: translate3d(-26%, -18%, 0) scale(1.0); }
+        33% { transform: translate3d(28%, -10%, 0) scale(1.22); }
+        66% { transform: translate3d(12%, 24%, 0) scale(0.94); }
+        100% { transform: translate3d(-26%, -18%, 0) scale(1.0); }
       }
       @keyframes agyAbOrb2 {
-        0% { transform: translate3d(18%, 14%, 0) scale(1.04); }
-        33% { transform: translate3d(-14%, 18%, 0) scale(0.94); }
-        66% { transform: translate3d(-16%, -14%, 0) scale(1.12); }
-        100% { transform: translate3d(18%, 14%, 0) scale(1.04); }
+        0% { transform: translate3d(26%, 20%, 0) scale(1.06); }
+        33% { transform: translate3d(-22%, 24%, 0) scale(0.92); }
+        66% { transform: translate3d(-24%, -20%, 0) scale(1.18); }
+        100% { transform: translate3d(26%, 20%, 0) scale(1.06); }
       }
       .agy-ab-gpu {
         position: absolute;
@@ -1738,39 +1750,39 @@
       }
       .agy-ab-slot {
         position: absolute;
-        inset: -8%;
-        width: 116%;
-        height: 116%;
+        inset: -16%;
+        width: 132%;
+        height: 132%;
         background-size: cover;
         background-position: center;
         opacity: 0;
         transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
         will-change: transform, opacity;
-        animation: agyAbKenBurns 26s ease-in-out infinite;
+        animation: agyAbKenBurns 14s ease-in-out infinite;
       }
       .agy-ab-slot.visible {
         opacity: 1;
       }
       .agy-ab-orb {
         position: absolute;
-        inset: -25%;
-        width: 150%;
-        height: 150%;
+        inset: -28%;
+        width: 156%;
+        height: 156%;
         mix-blend-mode: screen;
-        opacity: 0.44;
+        opacity: 0.62;
         will-change: transform;
         pointer-events: none;
       }
       .agy-ab-orb-1 {
-        animation: agyAbOrb1 22s ease-in-out infinite;
+        animation: agyAbOrb1 11s ease-in-out infinite;
       }
       .agy-ab-orb-2 {
-        opacity: 0.36;
-        animation: agyAbOrb2 29s ease-in-out infinite;
+        opacity: 0.52;
+        animation: agyAbOrb2 14s ease-in-out infinite;
       }
       .agy-ab-gpu.paused .agy-ab-slot,
       .agy-ab-gpu.paused .agy-ab-orb {
-        animation-play-state: paused;
+        animation-duration: 36s;
       }
       .agy-ab-dither {
         position: absolute;
@@ -1953,7 +1965,7 @@
       canvas.id = 'agy-spotify-mesh-canvas';
       canvas.width = 128;
       canvas.height = 72;
-      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;display:block;transition:opacity 0.16s ease;';
+      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;display:block;transform:translateZ(0);contain:strict;transition:opacity 0.16s ease;';
       layer.appendChild(canvas);
     }
     canvas.style.opacity = state.ambientOpacity.toFixed(2);
@@ -2248,7 +2260,7 @@
       }
     }
 
-    const isStage = canvas.id === 'agy-stage-mesh-canvas';
+    const isStage = state.layout === 'stage' || canvas.id === 'agy-stage-mesh-canvas';
     const bass = state.bassEnergy;
     const surge = state.bassSurge;
     const phase = state.meshPhase;
@@ -4433,7 +4445,6 @@
       stage.id = 'agy-karaoke-stage';
       stage.setAttribute('aria-label', 'Spotify fullscreen lyrics view');
       stage.innerHTML = `
-        <canvas class="agy-k-stage-mesh" id="agy-stage-mesh-canvas" width="128" height="72"></canvas>
         <div class="agy-k-stage-shell">
           <div class="agy-k-topbar">
             <div style="display:flex;align-items:center;gap:8px;">
@@ -4711,25 +4722,35 @@
 
     const core = getCore();
     const shell = typeof core.findActiveShell === 'function' ? core.findActiveShell() : document.querySelector('.agy-shell');
-    if (shell) {
-      shell.classList.toggle('agy-karaoke-split-mode', state.layout === 'split');
-      shell.classList.toggle('agy-karaoke-minimized', state.layout === 'stage');
-    }
+    const allShells = document.querySelectorAll('.agy-shell');
+    allShells.forEach((el) => {
+      el.classList.toggle('agy-karaoke-split-mode', state.layout === 'split' && el === shell);
+      el.classList.toggle('agy-karaoke-minimized', state.layout === 'stage');
+    });
 
     const oldDock = document.getElementById('agy-audio-dock');
     if (oldDock) oldDock.style.display = 'none';
 
     if (state.layout !== state.lastRenderedShell || force) {
       state.lastRenderedShell = state.layout;
+      const existingStage = document.getElementById('agy-karaoke-stage');
       if (state.layout === 'split') {
-        document.getElementById('agy-karaoke-stage')?.remove();
+        if (existingStage) existingStage.classList.remove('agy-stage-visible');
         mountPanel();
       } else if (state.layout === 'stage') {
         document.getElementById('agy-karaoke-panel')?.remove();
         mountStage();
+        const stEl = document.getElementById('agy-karaoke-stage');
+        if (stEl) {
+          requestAnimationFrame(() => {
+            if (state.active && state.layout === 'stage') {
+              stEl.classList.add('agy-stage-visible');
+            }
+          });
+        }
       } else {
         document.getElementById('agy-karaoke-panel')?.remove();
-        document.getElementById('agy-karaoke-stage')?.remove();
+        if (existingStage) existingStage.classList.remove('agy-stage-visible');
       }
     } else {
       updateAllInPlace();
@@ -4808,6 +4829,12 @@
     const scroller = container.querySelector('.agy-k-lyrics-scroll');
     if (activeIdx !== state.lastActiveIdx || forceScroll) {
       state.lastActiveIdx = activeIdx;
+      const activeBtn = activeIdx >= 0 ? lines[activeIdx] : null;
+      const syncPill = container.querySelector('.agy-k-sync-pill');
+      const targetTop = (activeBtn && scroller && (forceScroll || Date.now() > state.manualScrollUntil))
+        ? Math.max(0, Math.round(activeBtn.offsetTop - (scroller.clientHeight * 0.36)))
+        : null;
+
       lines.forEach((btn, idx) => {
         btn.classList.remove('active', 'near', 'past');
         if (idx === activeIdx) btn.classList.add('active');
@@ -4827,11 +4854,8 @@
         }
       });
 
-      const activeBtn = activeIdx >= 0 ? lines[activeIdx] : null;
-      const syncPill = container.querySelector('.agy-k-sync-pill');
-      if (activeBtn && scroller && (forceScroll || Date.now() > state.manualScrollUntil)) {
+      if (targetTop !== null) {
         if (syncPill) syncPill.classList.remove('visible');
-        const targetTop = Math.max(0, activeBtn.offsetTop - (scroller.clientHeight * 0.36));
         if (forceScroll) {
           scroller.scrollTop = targetTop;
           state.scrollTargetTop = null;
@@ -4843,11 +4867,11 @@
 
     if (scroller && state.scrollTargetTop !== null && Date.now() > state.manualScrollUntil) {
       const diff = state.scrollTargetTop - scroller.scrollTop;
-      if (Math.abs(diff) < 0.8) {
+      if (Math.abs(diff) < 1.0) {
         scroller.scrollTop = state.scrollTargetTop;
         state.scrollTargetTop = null;
       } else {
-        scroller.scrollTop += diff * 0.09;
+        scroller.scrollTop += diff * 0.14;
       }
     }
 
@@ -4862,20 +4886,38 @@
       const words = activeLine.querySelectorAll('.agy-k-w');
       if (words.length) {
         let wIdx = words.length - 1;
+        let prevEnd = 0;
+        let curStart = 0;
+        let curEnd = 1;
         for (let wi = 0; wi < words.length; wi++) {
           const endFrac = parseFloat(words[wi].getAttribute('data-w-end') || '1');
           if (ratioLine < endFrac) {
             wIdx = wi;
+            curStart = prevEnd;
+            curEnd = endFrac;
             break;
           }
+          prevEnd = endFrac;
+          curStart = prevEnd;
+          curEnd = 1;
         }
-        if (activeLine.dataset.lastWordIdx !== String(wIdx)) {
+        const wordSpan = Math.max(0.01, curEnd - curStart);
+        const wordPct = Math.max(0, Math.min(100, ((ratioLine - curStart) / wordSpan) * 100));
+        const wordChanged = activeLine.dataset.lastWordIdx !== String(wIdx);
+        if (wordChanged) {
           activeLine.dataset.lastWordIdx = String(wIdx);
           for (let wi = 0; wi < words.length; wi++) {
-            words[wi].classList.toggle('done', wi < wIdx);
-            words[wi].classList.toggle('now', wi === wIdx);
+            const isDone = wi < wIdx;
+            const isNow = wi === wIdx;
+            words[wi].classList.toggle('done', isDone);
+            words[wi].classList.toggle('now', isNow);
             words[wi].classList.toggle('next-w', wi === wIdx + 1);
+            if (isDone) words[wi].style.setProperty('--w-p', '100%');
+            else if (!isNow) words[wi].style.setProperty('--w-p', '0%');
           }
+        }
+        if (words[wIdx]) {
+          words[wIdx].style.setProperty('--w-p', `${wordPct.toFixed(1)}%`);
         }
       }
     }
@@ -5028,7 +5070,7 @@
     const reduced = Boolean(state.reducedMotion);
     const isAlbumBlur = state.bgMode === 'album-blur';
     const palTransitioning = !isAlbumBlur && ((nowMs - state.paletteStart) < 3100 || Boolean(state.blurredArtPrevA));
-    const frameInterval = isAlbumBlur ? 250 : (palTransitioning ? 16 : (state.layout === 'stage' ? 33 : 50));
+    const frameInterval = isAlbumBlur ? 250 : (palTransitioning ? 24 : 33);
     const didTick24 = (nowMs - state.lastMeshFrame) >= frameInterval;
     if (didTick24) {
       const dt = state.lastPhaseMs > 0 ? Math.min(0.12, (nowMs - state.lastPhaseMs) / 1000) : 0.033;
@@ -5049,11 +5091,7 @@
               : (0.72 + bass * 0.85 + state.bassSurge * 0.45);
             state.meshPhase += dt * speed;
           }
-          if (state.layout === 'stage') {
-            drawMeshToCanvas(document.getElementById('agy-stage-mesh-canvas'), nowMs);
-          } else {
-            drawMeshToCanvas(document.getElementById('agy-spotify-mesh-canvas'), nowMs);
-          }
+          drawMeshToCanvas(document.getElementById('agy-spotify-mesh-canvas'), nowMs);
           state.meshSleeping = !shouldAnimate;
         }
       }
@@ -5063,9 +5101,12 @@
         updatePlaybackFrames(false);
       }
     } else if (didTick24 && (state.playing || state.bassLiveActive || state.scrubPeekActive || state.draggingScrub)) {
-      updatePlaybackFrames(false);
+      if (!state.lastChatPlaybackFrame || (nowMs - state.lastChatPlaybackFrame) >= 100) {
+        state.lastChatPlaybackFrame = nowMs;
+        updatePlaybackFrames(false);
+      }
     }
-    if (state.layout === 'chat' || state.layout === 'split') {
+    if (didTick24 && (state.layout === 'chat' || state.layout === 'split')) {
       updateGreetingVisualizer(nowMs, reduced);
     }
   }
@@ -5294,6 +5335,11 @@
     state.layout = next;
     savePrefs();
     renderUi(true);
+    requestAnimationFrame(() => {
+      if (!state.active) return;
+      syncNotchPlacement();
+      syncBottomSwitchPlacement();
+    });
     clearTimeout(state.layoutSyncTimer);
     state.layoutSyncTimer = setTimeout(() => {
       if (!state.active) return;
