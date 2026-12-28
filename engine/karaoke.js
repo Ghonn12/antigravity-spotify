@@ -1742,7 +1742,8 @@
         z-index: 1;
         display: none;
         background: #050508;
-        contain: strict;
+        contain: layout style;
+        isolation: isolate;
         transition: opacity 0.18s ease;
       }
       .agy-ab-gpu.active {
@@ -1757,6 +1758,7 @@
         background-position: center;
         opacity: 0;
         transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+        backface-visibility: hidden;
         will-change: transform, opacity;
         animation: agyAbKenBurns 14s ease-in-out infinite;
       }
@@ -1770,6 +1772,7 @@
         height: 156%;
         mix-blend-mode: screen;
         opacity: 0.62;
+        backface-visibility: hidden;
         will-change: transform;
         pointer-events: none;
       }
@@ -1779,10 +1782,6 @@
       .agy-ab-orb-2 {
         opacity: 0.52;
         animation: agyAbOrb2 14s ease-in-out infinite;
-      }
-      .agy-ab-gpu.paused .agy-ab-slot,
-      .agy-ab-gpu.paused .agy-ab-orb {
-        animation-duration: 36s;
       }
       .agy-ab-dither {
         position: absolute;
@@ -1913,18 +1912,28 @@
     const slotNext = crossfade ? (state.abSlot === 'a' ? 'b' : 'a') : (state.abSlot || 'a');
     if (crossfade) state.abSlot = slotNext;
     const url = state.albumBlurDataUrl || '';
-    const paused = !state.playing && !state.bassLiveActive;
     [bgGpu, stageGpu].forEach((gpu) => {
       if (!gpu) return;
-      gpu.classList.toggle('active', isAb);
-      gpu.classList.toggle('paused', paused);
-      gpu.style.opacity = gpu.id === 'agy-stage-album-blur-bg'
+      if (gpu.classList.contains('active') !== isAb) {
+        gpu.classList.toggle('active', isAb);
+      }
+      const nextOp = gpu.id === 'agy-stage-album-blur-bg'
         ? Math.min(1, 0.30 + state.ambientOpacity * 0.70).toFixed(2)
         : state.ambientOpacity.toFixed(2);
+      if (gpu.dataset.abOp !== nextOp) {
+        gpu.style.opacity = nextOp;
+        gpu.dataset.abOp = nextOp;
+      }
       const o1 = gpu.querySelector('.agy-ab-orb-1');
       const o2 = gpu.querySelector('.agy-ab-orb-2');
-      if (o1) o1.style.background = orb1Bg;
-      if (o2) o2.style.background = orb2Bg;
+      if (o1 && o1.dataset.orbBg !== orb1Bg) {
+        o1.style.background = orb1Bg;
+        o1.dataset.orbBg = orb1Bg;
+      }
+      if (o2 && o2.dataset.orbBg !== orb2Bg) {
+        o2.style.background = orb2Bg;
+        o2.dataset.orbBg = orb2Bg;
+      }
       if (url) {
         const sA = gpu.querySelector('.agy-ab-slot-a');
         const sB = gpu.querySelector('.agy-ab-slot-b');
@@ -1935,9 +1944,11 @@
             activeSlot.style.backgroundImage = `url("${url}")`;
             activeSlot.dataset.abKey = state.albumBlurKey || '';
           }
-          activeSlot.classList.add('visible');
+          if (!activeSlot.classList.contains('visible')) activeSlot.classList.add('visible');
         }
-        if (otherSlot) otherSlot.classList.remove('visible');
+        if (otherSlot && otherSlot.classList.contains('visible')) {
+          otherSlot.classList.remove('visible');
+        }
       }
     });
   }
