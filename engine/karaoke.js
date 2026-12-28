@@ -1716,23 +1716,23 @@
         transform: scale(0.99);
       }
       @keyframes agyAbKenBurns {
-        0% { transform: translate3d(-6.5%, -5.0%, 0) scale(1.16) rotate(-1.6deg); }
-        25% { transform: translate3d(6.5%, -3.5%, 0) scale(1.26) rotate(1.8deg); }
-        50% { transform: translate3d(4.5%, 6.5%, 0) scale(1.18) rotate(-1.2deg); }
-        75% { transform: translate3d(-5.5%, 5.0%, 0) scale(1.25) rotate(1.5deg); }
-        100% { transform: translate3d(-6.5%, -5.0%, 0) scale(1.16) rotate(-1.6deg); }
+        0% { transform: translate3d(-4.5%, -3.5%, 0) scale(1.14) rotate(-1.0deg); }
+        25% { transform: translate3d(4.2%, -2.8%, 0) scale(1.20) rotate(0.9deg); }
+        50% { transform: translate3d(3.8%, 4.2%, 0) scale(1.16) rotate(-0.7deg); }
+        75% { transform: translate3d(-3.8%, 3.5%, 0) scale(1.21) rotate(1.0deg); }
+        100% { transform: translate3d(-4.5%, -3.5%, 0) scale(1.14) rotate(-1.0deg); }
       }
       @keyframes agyAbOrb1 {
-        0% { transform: translate3d(-26%, -18%, 0) scale(1.0); }
-        33% { transform: translate3d(28%, -10%, 0) scale(1.22); }
-        66% { transform: translate3d(12%, 24%, 0) scale(0.94); }
-        100% { transform: translate3d(-26%, -18%, 0) scale(1.0); }
+        0% { transform: translate3d(-22%, -15%, 0) scale(1.02); }
+        33% { transform: translate3d(24%, -8%, 0) scale(1.18); }
+        66% { transform: translate3d(10%, 20%, 0) scale(0.96); }
+        100% { transform: translate3d(-22%, -15%, 0) scale(1.02); }
       }
       @keyframes agyAbOrb2 {
-        0% { transform: translate3d(26%, 20%, 0) scale(1.06); }
-        33% { transform: translate3d(-22%, 24%, 0) scale(0.92); }
-        66% { transform: translate3d(-24%, -20%, 0) scale(1.18); }
-        100% { transform: translate3d(26%, 20%, 0) scale(1.06); }
+        0% { transform: translate3d(22%, 16%, 0) scale(1.04); }
+        33% { transform: translate3d(-18%, 20%, 0) scale(0.94); }
+        66% { transform: translate3d(-20%, -16%, 0) scale(1.16); }
+        100% { transform: translate3d(22%, 16%, 0) scale(1.04); }
       }
       .agy-ab-gpu {
         position: absolute;
@@ -1760,7 +1760,7 @@
         transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
         backface-visibility: hidden;
         will-change: transform, opacity;
-        animation: agyAbKenBurns 14s ease-in-out infinite;
+        animation: agyAbKenBurns 22s cubic-bezier(0.37, 0, 0.63, 1) infinite;
       }
       .agy-ab-slot.visible {
         opacity: 1;
@@ -1777,11 +1777,11 @@
         pointer-events: none;
       }
       .agy-ab-orb-1 {
-        animation: agyAbOrb1 11s ease-in-out infinite;
+        animation: agyAbOrb1 18s cubic-bezier(0.37, 0, 0.63, 1) infinite;
       }
       .agy-ab-orb-2 {
-        opacity: 0.52;
-        animation: agyAbOrb2 14s ease-in-out infinite;
+        opacity: 0.48;
+        animation: agyAbOrb2 24s cubic-bezier(0.37, 0, 0.63, 1) infinite;
       }
       .agy-ab-dither {
         position: absolute;
